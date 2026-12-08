@@ -26,6 +26,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_type?: string
           balance?: number
@@ -59,6 +60,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           atm_daily?: number
           card_id: string
@@ -104,6 +106,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           brand: string
@@ -161,6 +164,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           created_at?: string
@@ -197,6 +201,7 @@ export type Database = {
           user_id: string
           variable_symbol: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number | null
           constant_symbol?: string | null
@@ -239,6 +244,7 @@ export type Database = {
           updated_at: string
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           city?: string | null
@@ -277,6 +283,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           iban: string
@@ -317,6 +324,7 @@ export type Database = {
           user_id: string
           variable_symbol: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           amount: number
@@ -377,6 +385,7 @@ export type Database = {
           topic: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -428,6 +437,7 @@ export type Database = {
           user_id: string
           variable_symbol: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           amount: number
@@ -521,6 +531,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           hide_balances?: boolean
           language?: string
@@ -572,7 +583,7 @@ export type Database = {
         Returns: undefined
       }
       _settle_outgoing: { Args: { p_tx_id: string }; Returns: boolean }
-      bank_today: { Args: never; Returns: string }
+      bank_today: { Args: Record<PropertyKey, never>; Returns: string }
       cancel_scheduled_payment: { Args: { p_tx_id: string }; Returns: boolean }
       execute_payment: {
         Args: {
@@ -591,10 +602,10 @@ export type Database = {
         }
         Returns: Json
       }
-      generate_sk_iban: { Args: never; Returns: string }
+      generate_sk_iban: { Args: Record<PropertyKey, never>; Returns: string }
       is_valid_iban: { Args: { p: string }; Returns: boolean }
       normalize_iban: { Args: { p: string }; Returns: string }
-      process_due_items: { Args: never; Returns: number }
+      process_due_items: { Args: Record<PropertyKey, never>; Returns: number }
       seed_demo_data: {
         Args: { p_email: string; p_name: string; p_user: string }
         Returns: undefined
