@@ -116,6 +116,10 @@ export async function buildPaymentPdf(
     format: "a4",
   });
 
+ doc.addFileToVFS("Roboto-Regular.ttf", font);
+  doc.addFont("Roboto-Regular.ttf", "Roboto", "normal");
+  doc.setFont("Roboto", "normal");
+
   // ==========================================================
   // PÄTIČKA PDF
   // ==========================================================
