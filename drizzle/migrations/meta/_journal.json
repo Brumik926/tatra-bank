@@ -22,6 +22,13 @@
       "when": 1795336759669,
       "tag": "0002_accounts_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796741281773,
+      "tag": "0003_secure_settlement_ownership",
+      "breakpoints": true
     }
   ]
 }
