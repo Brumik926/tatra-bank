@@ -1,7 +1,7 @@
 
 import { formatMoney, formatShortDate, formatTime } from "@/lib/format";
 import { txTypeLabel } from "@/lib/categories";
-import { formatIban, swiftFromIban } from "@/lib/iban";
+import { formatIban, getBankByIban, swiftFromIban } from "@/lib/iban";
 import type { transactionPdfData } from "@/lib/transaction-detail";
 
 export type TransactionPdfData = ReturnType<typeof transactionPdfData>;
@@ -100,6 +100,11 @@ const STATUS: Record<string, string> = {
   cancelled: "Zrušená",
 };
 
+// A4, okraje 20 mm: obsah 20–190 mm, šírka 170 mm.
+const MARGIN = 20;
+const CONTENT_WIDTH = 170;
+const RIGHT = 190;
+
 // ============================================================
 // GENEROVANIE PDF
 // ============================================================
@@ -129,44 +134,36 @@ export async function buildPaymentPdf(
     doc.setFont("Roboto", "normal");
     doc.setFontSize(8);
     doc.setLineWidth(0.2);
+    doc.setDrawColor(0, 0, 0);
+    doc.setTextColor(0, 0, 0);
 
-    doc.line(20, 263, 190, 263);
-
-    doc.text(
-      "",
-      20,
-      269
-    );
-
+    doc.line(MARGIN, 263, RIGHT, 263);
 
     doc.text(
       `Vygenerované: ${formatShortDate(generatedAt)} ${formatTime(generatedAt)}`,
-      20,
+      MARGIN,
       280
     );
 
     doc.text(
       `Strana ${doc.getNumberOfPages()}`,
-      190,
+      RIGHT,
       280,
       { align: "right" }
     );
   }
 
+  function sectionHeading(title: string, y: number) {
+    doc.setFillColor(240, 240, 240);
+    doc.rect(MARGIN, y - 5, CONTENT_WIDTH, 7, "F");
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text(title, MARGIN + 4, y);
+    return y + 9;
+  }
+
   // ==========================================================
   // HLAVIČKA PDF
-  // ==========================================================
-
-  doc.setFont("Roboto", "normal");
-  doc.setFontSize(22);
-
-  doc.text("Potvrdenie o zrealizovanej platbe", 20, 26);
-
-  doc.setFontSize(10);
-  doc.text("Tatra banka, a.s.", 20, 33);
-
-  // ==========================================================
-  // LOGO TATRA BANKA
   // ==========================================================
 
   const logo = await loadBankLogo();
@@ -184,7 +181,7 @@ export async function buildPaymentPdf(
   const logoHeight = logo.height * scale;
 
   // Pravý horný roh
-  const logoX = 190 - logoWidth;
+  const logoX = RIGHT - logoWidth;
   const logoY = 18;
 
   doc.addImage(
@@ -196,48 +193,124 @@ export async function buildPaymentPdf(
     logoHeight
   );
 
-  // ==========================================================
-  // INFORMÁCIE O ÚČTE
-  // ==========================================================
+  doc.setFont("Roboto", "normal");
+  doc.setFontSize(20);
+  doc.text("Potvrdenie o zrealizovanej platbe", MARGIN, 26);
 
   doc.setFontSize(10);
+  doc.text("Tatra banka, a.s.", MARGIN, 33);
 
+  doc.setLineWidth(0.5);
+  doc.line(MARGIN, 38, RIGHT, 38);
+
+  // ==========================================================
+  // SÚHRN: SUMA, STAV, DÁTUM
+  // ==========================================================
+
+  let y = 44;
+  const summaryH = 24;
+  doc.setFillColor(245, 245, 245);
+  doc.rect(MARGIN, y, CONTENT_WIDTH, summaryH, "F");
+  doc.setDrawColor(220, 220, 220);
+  doc.setLineWidth(0.2);
+  doc.rect(MARGIN, y, CONTENT_WIDTH, summaryH, "S");
+
+  const amountText = `${data.direction === "in" ? "+" : "−"} ${formatMoney(data.amount, data.currency)}`;
+  const bookedText = data.status === "completed"
+    ? formatShortDate(data.executionDate)
+    : "Nezaúčtované";
+
+  doc.setFontSize(8);
+  doc.text("Suma", MARGIN + 4, y + 7);
+  doc.setFontSize(18);
+  doc.text(amountText, MARGIN + 4, y + 17);
+
+  doc.setFontSize(8);
+  doc.text("Stav pohybu", 112, y + 7);
+  doc.setFontSize(11);
+  doc.text(STATUS[data.status] ?? data.status, 112, y + 17);
+
+  doc.setFontSize(8);
+  doc.text("Dátum zúčtovania", 152, y + 7);
+  doc.setFontSize(11);
+  doc.text(bookedText, 152, y + 17);
+
+  y += summaryH + 8;
+
+  // ==========================================================
+  // PLATITEĽ A PRÍJEMCA — DVA STĹPCE
+  // ==========================================================
+
+  const boxW = 80;
+  const boxH = 40;
+  const boxY = y;
+  const recipientBank = getBankByIban(data.counterpartyIban);
+  const recipientBankLine = recipientBank
+    ? `${recipientBank.name} • ${recipientBank.swift}`
+    : "Neuvedené";
+
+  for (const boxX of [MARGIN, 110]) {
+    doc.setFillColor(255, 255, 255);
+    doc.rect(boxX, boxY, boxW, boxH, "F");
+    doc.setDrawColor(220, 220, 220);
+    doc.setLineWidth(0.2);
+    doc.rect(boxX, boxY, boxW, boxH, "S");
+  }
+
+  // Platiteľ (ľavý stĺpec)
+  doc.setFontSize(8);
+  doc.text("PLATITEĽ", MARGIN + 4, boxY + 7);
+  doc.setFontSize(11);
   doc.text(
-    `IBAN: ${data.accountIban ? formatIban(data.accountIban) : "Neuvedené"}`,
-    20,
-    41
+    doc.splitTextToSize(data.clientName ?? "Neuvedené", boxW - 8) as string[],
+    MARGIN + 4,
+    boxY + 14
+  );
+  doc.setFontSize(8);
+  doc.text("IBAN", MARGIN + 4, boxY + 22);
+  doc.setFontSize(9);
+  doc.text(
+    data.accountIban ? formatIban(data.accountIban) : "Neuvedené",
+    MARGIN + 4,
+    boxY + 28
+  );
+  doc.setFontSize(8);
+  doc.text(data.accountName ?? "Neuvedené", MARGIN + 4, boxY + 35);
+
+  // Príjemca (pravý stĺpec)
+  doc.setFontSize(8);
+  doc.text("PRÍJEMCA", 114, boxY + 7);
+  doc.setFontSize(11);
+  doc.text(
+    doc.splitTextToSize(data.counterpartyName || "Neuvedené", boxW - 8) as string[],
+    114,
+    boxY + 14
+  );
+  doc.setFontSize(8);
+  doc.text("IBAN", 114, boxY + 22);
+  doc.setFontSize(9);
+  doc.text(
+    data.counterpartyIban ? formatIban(data.counterpartyIban) : "Neuvedené",
+    114,
+    boxY + 28
+  );
+  doc.setFontSize(8);
+  doc.text(
+    doc.splitTextToSize(recipientBankLine, boxW - 8) as string[],
+    114,
+    boxY + 35
   );
 
-  const accountLines = doc.splitTextToSize(
-    `Názov účtu: ${data.accountName ?? "Neuvedené"}`,
-    135
-  ) as string[];
-
-  doc.text(accountLines, 20, 47);
-
-  let y = 53 + accountLines.length * 5;
-
-  const ownerLines = doc.splitTextToSize(
-    `Majiteľ účtu: ${data.clientName ?? "Neuvedené"}`,
-    170
-  ) as string[];
-
-  doc.text(ownerLines, 20, y);
-
-  y += ownerLines.length * 5 + 8;
+  y = boxY + boxH + 10;
 
   // ==========================================================
-  // DETAILY PLATBY
+  // DETAILY PLATBY — TABUĽKA
   // ==========================================================
+
+  y = sectionHeading("Detaily platby", y);
 
   const rows: [string, string][] = [
     ["Typ platby:", txTypeLabel(data.txType, data.direction)],
-    ["Stav pohybu:", STATUS[data.status] ?? data.status],
-    ["Platiteľ:", data.clientName ?? "Neuvedené"],
-    ["IBAN platiteľa:", data.accountIban ? formatIban(data.accountIban) : "Neuvedené"],
-    ["Príjemca:", data.counterpartyName || "Neuvedené"],
-    ["IBAN príjemcu:", data.counterpartyIban ? formatIban(data.counterpartyIban) : "Neuvedené"],
-    ["SWIFT kód banky:", swiftFromIban(data.counterpartyIban) ?? "Neuvedené"],
     [
       "Dátum spracovania:",
       data.status === "completed"
@@ -251,10 +324,6 @@ export async function buildPaymentPdf(
         : "Nezaúčtované",
     ],
     ["Dátum splatnosti:", formatShortDate(data.executionDate)],
-    [
-      "Suma:",
-      `${data.direction === "in" ? "+" : "−"} ${formatMoney(data.amount, data.currency)}`,
-    ],
     ["Variabilný symbol:", data.variableSymbol ?? ""],
     ["Špecifický symbol:", data.specificSymbol ?? ""],
     ["Konštantný symbol:", data.constantSymbol ?? ""],
@@ -265,20 +334,16 @@ export async function buildPaymentPdf(
     ["Zadané cez:", "Internet banking Tatra banka"],
   ];
 
-  // ==========================================================
-  // VYKRESLENIE RIADKOV
-  // ==========================================================
-
   doc.setFontSize(9);
 
-  for (const [label, value] of rows) {
+  rows.forEach(([label, value], index) => {
     const lines = doc.splitTextToSize(
       value || "—",
-      104
+      100
     ) as string[];
 
     const height = Math.max(
-      6,
+      7,
       lines.length * 4.5 + 2
     );
 
@@ -289,31 +354,50 @@ export async function buildPaymentPdf(
       y = 25;
     }
 
-    doc.text(label, 20, y);
+    if (index % 2 === 0) {
+      doc.setFillColor(245, 245, 245);
+      doc.rect(MARGIN, y - 4.5, CONTENT_WIDTH, height, "F");
+    }
+
+    doc.setTextColor(0, 0, 0);
+    doc.text(label, MARGIN + 4, y);
     doc.text(lines, 86, y);
 
     y += height;
-  }
+  });
+
+  y += 6;
 
   // ==========================================================
-  // POZNÁMKA K ELEKTRONICKÉMU DOKUMENTU
+  // POTVRDENIE A POZNÁMKA
   // ==========================================================
 
-  if (y + 12 > 253) {
+  if (y + 20 > 253) {
     footer();
     doc.addPage();
     doc.setFontSize(9);
     y = 25;
   }
 
+  doc.setFontSize(9);
+
+  if (data.status === "completed") {
+    const confirmLines = doc.splitTextToSize(
+      "Tatra banka, a.s. týmto potvrdzuje, že platba uvedená v tomto dokumente bola spracovaná a zaúčtovaná v súlade s údajmi vyššie.",
+      CONTENT_WIDTH
+    ) as string[];
+    doc.text(confirmLines, MARGIN, y);
+    y += confirmLines.length * 5 + 4;
+  }
+
   doc.setFontSize(8);
 
   const noteLines = doc.splitTextToSize(
     "Tento dokument bol vygenerovaný elektronicky a nevyžaduje podpis ani pečiatku.",
-    170
+    CONTENT_WIDTH
   ) as string[];
 
-  doc.text(noteLines, 20, y + 8);
+  doc.text(noteLines, MARGIN, y);
 
   // ==========================================================
   // UKONČENIE PDF
