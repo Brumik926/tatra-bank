@@ -1,7 +1,7 @@
 
 import { formatMoney, formatShortDate, formatTime } from "@/lib/format";
 import { txTypeLabel } from "@/lib/categories";
-import { swiftFromIban } from "@/lib/iban";
+import { formatIban, swiftFromIban } from "@/lib/iban";
 import type { transactionPdfData } from "@/lib/transaction-detail";
 
 export type TransactionPdfData = ReturnType<typeof transactionPdfData>;
@@ -160,7 +160,10 @@ export async function buildPaymentPdf(
   doc.setFont("Roboto", "normal");
   doc.setFontSize(22);
 
-  doc.text("Detail pohybu", 20, 26);
+  doc.text("Potvrdenie o zrealizovanej platbe", 20, 26);
+
+  doc.setFontSize(10);
+  doc.text("Tatra banka, a.s.", 20, 33);
 
   // ==========================================================
   // LOGO TATRA BANKA
@@ -200,9 +203,9 @@ export async function buildPaymentPdf(
   doc.setFontSize(10);
 
   doc.text(
-    `IBAN: ${data.accountIban ?? "Neuvedené"}`,
+    `IBAN: ${data.accountIban ? formatIban(data.accountIban) : "Neuvedené"}`,
     20,
-    35
+    41
   );
 
   const accountLines = doc.splitTextToSize(
@@ -210,9 +213,9 @@ export async function buildPaymentPdf(
     135
   ) as string[];
 
-  doc.text(accountLines, 20, 41);
+  doc.text(accountLines, 20, 47);
 
-  let y = 47 + accountLines.length * 5;
+  let y = 53 + accountLines.length * 5;
 
   const ownerLines = doc.splitTextToSize(
     `Majiteľ účtu: ${data.clientName ?? "Neuvedené"}`,
@@ -230,9 +233,11 @@ export async function buildPaymentPdf(
   const rows: [string, string][] = [
     ["Typ platby:", txTypeLabel(data.txType, data.direction)],
     ["Stav pohybu:", STATUS[data.status] ?? data.status],
-    ["Účet:", data.counterpartyIban ?? "Neuvedené"],
+    ["Platiteľ:", data.clientName ?? "Neuvedené"],
+    ["IBAN platiteľa:", data.accountIban ? formatIban(data.accountIban) : "Neuvedené"],
+    ["Príjemca:", data.counterpartyName || "Neuvedené"],
+    ["IBAN príjemcu:", data.counterpartyIban ? formatIban(data.counterpartyIban) : "Neuvedené"],
     ["SWIFT kód banky:", swiftFromIban(data.counterpartyIban) ?? "Neuvedené"],
-    ["Príjemca/Platiteľ:", data.counterpartyName || "Neuvedené"],
     [
       "Dátum spracovania:",
       data.status === "completed"
@@ -255,12 +260,8 @@ export async function buildPaymentPdf(
     ["Konštantný symbol:", data.constantSymbol ?? ""],
     ["Referencia platiteľa:", data.payerReference ?? ""],
     ["Informácia pre príjemcu:", data.message ?? ""],
-    ["Popis transakcie:", txTypeLabel(data.txType, data.direction)],
     ["Identifikátor transakcie:", data.id],
-    ["Referencia banky platiteľa:", "Neuvedené"],
-    ["Pôvodná suma:", formatMoney(data.amount, data.currency)],
-    ["Kurz:", "Neuvedené"],
-    ["Poplatok za spracovanie:", "Neuvedené"],
+    ["Poplatok za spracovanie:", "—"],
     ["Zadané cez:", "Internet banking Tatra banka"],
   ];
 
@@ -295,41 +296,24 @@ export async function buildPaymentPdf(
   }
 
   // ==========================================================
-  // DETAIL VÝPISU
+  // POZNÁMKA K ELEKTRONICKÉMU DOKUMENTU
   // ==========================================================
 
-  if (y + 33 > 253) {
+  if (y + 12 > 253) {
     footer();
     doc.addPage();
+    doc.setFontSize(9);
     y = 25;
   }
 
-  doc.setFontSize(9);
+  doc.setFontSize(8);
 
-  doc.text("Detail výpisu:", 20, y + 5);
-
-  const statement = doc.splitTextToSize(
-    [
-      `Pohyb: ${data.id}`,
-      `Suma: ${formatMoney(data.amount, data.currency)}; Stav: ${STATUS[data.status] ?? data.status}`,
-      `${data.direction === "in" ? "Platiteľ" : "Príjemca"}: ${data.counterpartyName}`,
-      `Účet: ${data.counterpartyIban ?? "Neuvedené"}`,
-    ].join("\n"),
-    104
+  const noteLines = doc.splitTextToSize(
+    "Tento dokument bol vygenerovaný elektronicky a nevyžaduje podpis ani pečiatku.",
+    170
   ) as string[];
 
-  for (const line of statement) {
-    y += 5;
-
-    if (y > 253) {
-      footer();
-      doc.addPage();
-      doc.setFontSize(9);
-      y = 25;
-    }
-
-    doc.text(line, 86, y);
-  }
+  doc.text(noteLines, 20, y + 8);
 
   // ==========================================================
   // UKONČENIE PDF
