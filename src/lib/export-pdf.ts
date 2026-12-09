@@ -2,6 +2,7 @@
 import { formatMoney, formatShortDate, formatTime } from "@/lib/format";
 import { txTypeLabel } from "@/lib/categories";
 import { formatIban, getBankByIban, swiftFromIban } from "@/lib/iban";
+import { TATRA_BANKA_LOGO_DATA_URL } from "@/lib/tatra-logo";
 import type { transactionPdfData } from "@/lib/transaction-detail";
 
 export type TransactionPdfData = ReturnType<typeof transactionPdfData>;
@@ -42,30 +43,12 @@ function loadFont() {
 
 // ============================================================
 // NAČÍTANIE LOGA TATRA BANKA
-// Súbor: public/tatra-banka-logo.png
+// Súbor: src/lib/tatra-logo.ts (oficiálne logo, biele pozadie)
 // ============================================================
 
 function loadBankLogo() {
   logoPromise ??= (async () => {
-    const response = await fetch("/tatra-banka-logo.png");
-
-    if (!response.ok) {
-      throw new Error(
-        "Logo Tatra banka sa nepodarilo načítať. " +
-        "Skontroluj public/tatra-banka-logo.png."
-      );
-    }
-
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    let binary = "";
-
-    for (let i = 0; i < bytes.length; i += 8192) {
-      binary += String.fromCharCode(
-        ...bytes.subarray(i, i + 8192)
-      );
-    }
-
-    const data = `data:image/png;base64,${btoa(binary)}`;
+    const data = TATRA_BANKA_LOGO_DATA_URL;
 
     const image = new Image();
     image.src = data;
@@ -169,7 +152,7 @@ export async function buildPaymentPdf(
   const logo = await loadBankLogo();
 
   const maxLogoWidth = 38;
-  const maxLogoHeight = 14;
+  const maxLogoHeight = 24;
 
   // Zachovanie pôvodných proporcií loga
   const scale = Math.min(
@@ -182,7 +165,7 @@ export async function buildPaymentPdf(
 
   // Pravý horný roh
   const logoX = RIGHT - logoWidth;
-  const logoY = 18;
+  const logoY = 12;
 
   doc.addImage(
     logo.data,
