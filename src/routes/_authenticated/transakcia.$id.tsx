@@ -125,7 +125,7 @@ function TransactionDetail() {
         <DetailRow label="Dátum zúčtovania" value={<span className="tabular-nums">{tx.status === "completed" ? formatShortDate(tx.execution_date) : "Nezaúčtované"}</span>} />
         <DetailRow label="Popis transakcie" value={txTypeLabel(tx.tx_type, tx.direction)} />
         <DetailRow label="Spôsob spracovania" value={txTypeLabel(tx.tx_type, tx.direction)} />
-        <DetailRow label="Zadaná cez" value="Bankový simulátor" />
+        <DetailRow label="Zadaná cez" value="Tatra banka" />
         <DetailRow label="Referencia platiteľa" value={tx.payer_reference || "Neuvedené"} />
         <DetailRow label="Referencia banky platiteľa" value="Neuvedené" />
         <DetailRow label="Informácia pre príjemcu" value={tx.message || "Neuvedené"} />
