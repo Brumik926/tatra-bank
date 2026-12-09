@@ -26,7 +26,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { executePayment } from "@/lib/payments.functions";
 import { checkSufficientFunds, parseAmount, paymentFormSchema, type PaymentForm } from "@/lib/payment-schema";
 import { CATEGORIES, PAYMENT_CATEGORIES } from "@/lib/categories";
-import { formatIban, normalizeIban } from "@/lib/iban";
+import { formatIban, normalizeIban, isValidIban, getBankByIban } from "@/lib/iban";
 import { formatAmount, formatShortDate, todayIso } from "@/lib/format";
 import { createRecipient, createTemplate } from "@/services/bank";
 import { bankErrorMessage } from "@/lib/errors";
@@ -172,6 +172,8 @@ function PaymentPage() {
     if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
   };
   const isKnownRecipient = recipients.some((r) => r.iban === normalizeIban(draft.iban));
+  const validRecipientIban = isValidIban(draft.iban);
+  const recipientBank = validRecipientIban ? getBankByIban(draft.iban) : null;
   const today = todayIso();
 
   function review(e: React.FormEvent) {
@@ -322,6 +324,7 @@ function PaymentPage() {
   }
 
   if (step === "review" && validated && account) {
+    const reviewedBank = getBankByIban(validated.iban);
     return (
       <div className="flex flex-col gap-3 animate-page-in">
         <PageHeader title="Kontrola platby" back={false} right={null}>
@@ -344,6 +347,8 @@ function PaymentPage() {
         <Section title="Príjemca">
           <DetailRow className="border-t-0" label="Názov" value={validated.recipientName} />
           <DetailRow label="IBAN" value={<Iban value={validated.iban} />} />
+          <DetailRow label="Banka príjemcu" value={reviewedBank?.name ?? "Neuvedené"} />
+          <DetailRow label="SWIFT kód banky" value={reviewedBank?.swift ?? "Neuvedené"} />
           {validated.message ? <DetailRow label="Informácia pre príjemcu" value={validated.message} /> : null}
           {validated.variableSymbol ? <DetailRow label="Variabilný symbol" value={validated.variableSymbol} /> : null}
           {validated.specificSymbol ? <DetailRow label="Špecifický symbol" value={validated.specificSymbol} /> : null}
@@ -433,6 +438,10 @@ function PaymentPage() {
             error={errors.iban}
             placeholder="SK00 0000 0000 0000 0000 0000"
           />
+          {validRecipientIban && <div aria-live="polite">
+            <DetailRow label="Banka príjemcu" value={recipientBank?.name ?? "Neuvedené"} />
+            <DetailRow label="SWIFT kód banky" value={recipientBank?.swift ?? "Neuvedené"} />
+          </div>}
           <TextField
             id="recipientName"
             label="Názov príjemcu"

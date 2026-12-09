@@ -1,6 +1,7 @@
 
 import { formatMoney, formatShortDate, formatTime } from "@/lib/format";
 import { txTypeLabel } from "@/lib/categories";
+import { swiftFromIban } from "@/lib/iban";
 import type { transactionPdfData } from "@/lib/transaction-detail";
 
 export type TransactionPdfData = ReturnType<typeof transactionPdfData>;
@@ -230,7 +231,7 @@ export async function buildPaymentPdf(
     ["Typ platby:", txTypeLabel(data.txType, data.direction)],
     ["Stav pohybu:", STATUS[data.status] ?? data.status],
     ["Účet:", data.counterpartyIban ?? "Neuvedené"],
-    ["SWIFT kód banky:", "Neuvedené"],
+    ["SWIFT kód banky:", swiftFromIban(data.counterpartyIban) ?? "Neuvedené"],
     ["Príjemca/Platiteľ:", data.counterpartyName || "Neuvedené"],
     [
       "Dátum spracovania:",

@@ -11,7 +11,7 @@ import { BottomSheet } from "@/components/bank/BottomSheet";
 import { SelectField, TextField } from "@/components/bank/fields";
 import { Button } from "@/components/ui/button";
 import { CATEGORIES, CATEGORY_KEYS, txTypeLabel } from "@/lib/categories";
-import { formatIban } from "@/lib/iban";
+import { formatIban, swiftFromIban } from "@/lib/iban";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { bankErrorMessage } from "@/lib/errors";
 import { transactionActions, transactionPdfData, paymentRequestText } from "@/lib/transaction-detail";
@@ -120,7 +120,7 @@ function TransactionDetail() {
       </section>
 
       <section className="px-4 [&>div]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&>div]:gap-3 [&>div>span]:text-sm">
-        <DetailRow label="SWIFT kód banky" value="Neuvedené" />
+        <DetailRow label="SWIFT kód banky" value={swiftFromIban(tx.counterparty_iban) ?? "Neuvedené"} />
         <DetailRow label="Dátum spracovania" value={<span className="tabular-nums">{tx.status === "completed" ? formatShortDate(tx.booked_at) : "Nezaúčtované"}</span>} />
         <DetailRow label="Dátum zúčtovania" value={<span className="tabular-nums">{tx.status === "completed" ? formatShortDate(tx.execution_date) : "Nezaúčtované"}</span>} />
         <DetailRow label="Popis transakcie" value={txTypeLabel(tx.tx_type, tx.direction)} />

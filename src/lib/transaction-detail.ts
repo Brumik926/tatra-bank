@@ -28,7 +28,7 @@ export function paymentRequestText(tx: Transaction, account: Account | undefined
   ].filter(Boolean).join("\n");
 }
 
-/** No guessed SWIFT, fees, exchange rate, or fabricated bank reference. */
+/** PDF derives SWIFT from the IBAN bank directory; no guessed fees, exchange rate, or bank reference. */
 export function transactionPdfData(tx: Transaction, account: Account | undefined, profile: Profile | undefined) {
   return {
     id: tx.id, amount: tx.amount, currency: tx.currency, direction: tx.direction,
