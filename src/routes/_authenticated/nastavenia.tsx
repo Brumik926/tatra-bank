@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Moon, Sun, Smartphone, LogOut, User } from "lucide-react";
+import { Moon, Sun, Smartphone, LogOut, User, ShieldCheck } from "lucide-react";
+import { isPrimaryEmail } from "@/lib/accounts";
 import { qk, settingsQuery, useBankMutation } from "@/hooks/use-bank";
 import { PageHeader } from "@/components/bank/PageHeader";
 import { Section } from "@/components/bank/Section";
@@ -36,6 +37,8 @@ const THEMES = [
 
 function SettingsPage() {
   const { data: s } = useSuspenseQuery(settingsQuery);
+  const { user } = Route.useRouteContext();
+  const isAdmin = isPrimaryEmail(user?.email ?? "");
   const signOut = useSignOut();
   const save = useBankMutation((p: SettingsPatch) => updateSettings(p), [qk.settings]);
   const apply = (p: SettingsPatch, msg?: string) =>
@@ -103,6 +106,17 @@ function SettingsPage() {
           })}
         </div>
       </Section>
+
+      {isAdmin && (
+        <Section title="Správca">
+          <NavRow
+            icon={<ShieldCheck className="h-6 w-6" strokeWidth={1.5} />}
+            label="Protokol prístupov"
+            description="Kto a kedy sa prihlásil"
+            to="/protokol-pristupov"
+          />
+        </Section>
+      )}
 
       <Section title="Účet">
         <NavRow icon={<User className="h-6 w-6" strokeWidth={1.5} />} label="Profil a zmena hesla" to="/profil" />
