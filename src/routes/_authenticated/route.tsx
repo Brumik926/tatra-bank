@@ -8,6 +8,8 @@ import { BalanceVisibilityContext } from "@/components/bank/BalanceVisibility";
 import { settingsQuery, useInvalidateMoney } from "@/hooks/use-bank";
 import { processDueItems } from "@/services/bank";
 import { isTransactionDetailPath } from "@/lib/transaction-detail";
+import { recordLogin } from "@/lib/login-log";
+import { BankingAccessGate } from "@/components/bank/BankingAccessGate";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -32,10 +34,16 @@ function applyTheme(theme: string) {
 }
 
 function AuthenticatedLayout() {
+  const { user } = Route.useRouteContext();
   const hideBottomNav = isTransactionDetailPath(useLocation().pathname);
   const { data: settings } = useQuery(settingsQuery);
   const invalidateMoney = useInvalidateMoney();
   const processed = useRef(false);
+
+  // Ticho zaznamená prihlásenie cudzieho používateľa do protokolu prístupov.
+  useEffect(() => {
+    void recordLogin(user.id, user.email ?? "");
+  }, [user.id, user.email]);
 
   useEffect(() => {
     if (!settings) return;
@@ -65,10 +73,12 @@ function AuthenticatedLayout() {
 
   return (
     <BalanceVisibilityContext.Provider value={settings?.hide_balances ?? false}>
-      <div className={`mx-auto min-h-dvh max-w-md bg-canvas ${hideBottomNav ? "" : "pb-nav"}`}>
-        <Outlet />
-      </div>
-      {!hideBottomNav && <BottomNav navItem={(settings?.nav_item as NavItemKey | undefined) ?? "karty"} />}
+      <BankingAccessGate userId={user.id}>
+        <div className={`mx-auto min-h-dvh max-w-md bg-canvas ${hideBottomNav ? "" : "pb-nav"}`}>
+          <Outlet />
+        </div>
+        {!hideBottomNav && <BottomNav navItem={(settings?.nav_item as NavItemKey | undefined) ?? "karty"} />}
+      </BankingAccessGate>
     </BalanceVisibilityContext.Provider>
   );
 }
