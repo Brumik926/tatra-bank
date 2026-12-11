@@ -45,10 +45,10 @@ function Welcome() {
         </div>
 
         <div className="relative mt-auto px-6 pb-6">
-          <h1 className="text-center text-[1.65rem] leading-snug font-normal">
-            Vitajte vo svete <strong className="font-extrabold">inovatívneho</strong>
+          <h1 className="text-center text-[1.5rem] leading-snug font-normal">
+            Vitajte vo svete
             <br />
-            <strong className="font-extrabold">bankovníctva</strong>
+            <strong className="font-extrabold">inovatívneho bankovníctva</strong>
           </h1>
           <div className="mt-8 flex flex-col gap-4">
             {session ? (
