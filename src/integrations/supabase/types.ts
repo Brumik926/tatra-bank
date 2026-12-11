@@ -153,6 +153,31 @@ export type Database = {
           },
         ]
       }
+      login_events: {
+        Row: {
+          created_at: string
+          device: string
+          email: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device?: string
+          email?: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          device?: string
+          email?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string
@@ -514,6 +539,31 @@ export type Database = {
           },
         ]
       }
+      user_access_blocks: {
+        Row: {
+          email: string
+          is_blocked: boolean
+          updated_at: string
+          updated_by: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          is_blocked?: boolean
+          updated_at?: string
+          updated_by?: string
+          user_id?: string | null
+        }
+        Update: {
+          email?: string
+          is_blocked?: boolean
+          updated_at?: string
+          updated_by?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       user_settings: {
         Row: {
           hide_balances: boolean
@@ -603,11 +653,16 @@ export type Database = {
         Returns: Json
       }
       generate_sk_iban: { Args: Record<PropertyKey, never>; Returns: string }
+      is_banking_blocked: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_valid_iban: { Args: { p: string }; Returns: boolean }
       normalize_iban: { Args: { p: string }; Returns: string }
       process_due_items: { Args: Record<PropertyKey, never>; Returns: number }
       seed_demo_data: {
         Args: { p_email: string; p_name: string; p_user: string }
+        Returns: undefined
+      }
+      set_login_user_block: {
+        Args: { _event_id: string; _blocked: boolean }
         Returns: undefined
       }
     }
