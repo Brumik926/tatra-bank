@@ -11,6 +11,11 @@ import { UnderlineTabs } from "@/components/bank/rows";
 import { VegaMark } from "@/components/bank/Logo";
 import { bankErrorMessage } from "@/lib/errors";
 
+// Supabase Auth povoľuje presmerovanie po potvrdení e-mailu len na Lovable
+// adresu. Keby sa použil aktuálny origin (napr. Vercel), registrácia by
+// padla ešte pred vytvorením účtu s chybou „Niečo sa pokazilo".
+const AUTH_REDIRECT_ORIGIN = "https://tatra-bank.lovable.app";
+
 type Mode = "login" | "register" | "forgot";
 
 type AuthSearch = { mode?: Mode; redirect?: string };
@@ -63,7 +68,7 @@ function AuthPage() {
       if (!parsed.success) return setErrors({ email: parsed.error.issues[0]?.message ?? "" });
       setBusy(true);
       const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${AUTH_REDIRECT_ORIGIN}/reset-password`,
       });
       setBusy(false);
       if (error) return toast.error(bankErrorMessage(error));
@@ -82,7 +87,7 @@ function AuthPage() {
         email: parsed.data.email,
         password: parsed.data.password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: AUTH_REDIRECT_ORIGIN,
           data: { full_name: fullName.trim() },
         },
       });
