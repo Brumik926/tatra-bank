@@ -1,0 +1,97 @@
+name: Android APK (Capacitor)
+
+# Postaví webovú aplikáciu, zabalí ju cez Capacitor do Androidu
+# a APK uloží ako artefakt. Beží pri každej zmene kódu na main
+# alebo ručne (Actions -> Run workflow).
+#
+# Supabase kľúče na build sa berú z .env v repozitári (VITE_SUPABASE_URL,
+# VITE_SUPABASE_PUBLISHABLE_KEY – publikovateľný kľúč, nie tajný).
+# Ak sa kľúče niekedy zmenia, stačí aktualizovať .env.
+#
+# Závislosti sa inštalujú cez bun (projekt má bun.lock) – npm install
+# v tomto repozitári padá na internej chybe npm
+# ("Cannot read properties of null (reading 'edgesOut')").
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "capacitor.config.ts"
+      - "scripts/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Capacitor 9 vyžaduje Node.js 24+ (CLI inak skončí s
+      # "[fatal] The Capacitor CLI requires NodeJS >=24.0.0").
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      # Capacitor 9 potrebuje JDK 21 (jeho Android knižnica sa kompiluje
+      # s "source release 21"; s JDK 17 padá Gradle na
+      # "invalid source release: 21").
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # POZNÁMKA: nepoužívame android-actions/setup-android, lebo sa snaží
+      # nainštalovať zastaraný balíček "tools", ktorý už v SDK nie je
+      # (sdkmanager skončí s "Failed to find package 'tools'").
+      # Runner ubuntu-latest má Android SDK už predinštalovaný,
+      # stačí prijať licencie a doinštalovať platformu a build-tools.
+      - name: Android SDK
+        run: |
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then SDKMGR="$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager"; fi
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build web app
+        run: bun run build
+
+      # TanStack Start je SSR aplikácia: build nevyrába žiadny index.html,
+      # len JS a CSS v .output/public/assets/. Statický shell podľa
+      # src/routes/__root.tsx vygeneruje scripts/make-capacitor-index.mjs
+      # (vstupný bod je chunk index-*.js, CSS je styles-*.css).
+      # Klient hydratuje dokument a potom beží ako SPA (dáta sú zo Supabase).
+      - name: Prepare Capacitor web assets
+        run: node scripts/make-capacitor-index.mjs
+
+      # Príkazy cap musia bežať pod Node.js (npx), nie pod bunx –
+      # Bun hlási staršiu verziu Node a CLI by odmietlo štart.
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        run: cd android && ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tatra-bank-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
