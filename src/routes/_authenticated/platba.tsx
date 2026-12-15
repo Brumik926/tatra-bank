@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Capacitor } from "@capacitor/core";
 import { executePayment } from "@/lib/payments.functions";
-import { executePaymentNative } from "@/lib/payments.client";
+import { executePaymentNative } from "@/lib/payments-native";
 import { checkSufficientFunds, parseAmount, paymentFormSchema, type PaymentForm } from "@/lib/payment-schema";
 import { CATEGORIES, PAYMENT_CATEGORIES } from "@/lib/categories";
 import { formatIban, normalizeIban, isValidIban, getBankByIban } from "@/lib/iban";
