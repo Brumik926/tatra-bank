@@ -23,7 +23,9 @@ import { BottomSheet } from "@/components/bank/BottomSheet";
 import { RecipientPicker } from "@/components/bank/RecipientPicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Capacitor } from "@capacitor/core";
 import { executePayment } from "@/lib/payments.functions";
+import { executePaymentNative } from "@/lib/payments.client";
 import { checkSufficientFunds, parseAmount, paymentFormSchema, type PaymentForm } from "@/lib/payment-schema";
 import { CATEGORIES, PAYMENT_CATEGORIES } from "@/lib/categories";
 import { formatIban, normalizeIban, isValidIban, getBankByIban } from "@/lib/iban";
@@ -227,7 +229,12 @@ function PaymentPage() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const result = await runPayment({ data: { ...validated, idempotencyKey: idempotencyKey.current } });
+      const payload = { ...validated, idempotencyKey: idempotencyKey.current };
+      // The packaged Android app has no server of its own, so it calls the
+      // same database function directly; the web keeps the server function.
+      const result = Capacitor.isNativePlatform()
+        ? await executePaymentNative(payload)
+        : await runPayment({ data: payload });
       if (!result.ok) {
         toast.error(result.error);
         if (result.error.includes("prostriedkov")) setStep("form");
