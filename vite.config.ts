@@ -14,5 +14,10 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // SPA mode prerenders a real start shell (_shell.html) at build time.
+    // The packaged Android app has no server to render the first page, so
+    // without the shell it hydrates an empty document and stays black.
+    // Server functions (web payment) keep working in SPA mode.
+    spa: { enabled: true },
   },
 });

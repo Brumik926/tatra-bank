@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -122,7 +123,9 @@ function RootComponent() {
   const router = useRouter();
 
 useEffect(() => {
-  if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+  // Inside the packaged Android app the files are already local; a service
+  // worker would only risk serving a stale shell after an update.
+  if (typeof window !== "undefined" && "serviceWorker" in navigator && !Capacitor.isNativePlatform()) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js").catch((err) => {
         console.warn("Service worker registration failed:", err);

@@ -6,6 +6,19 @@
 // Klient hydratuje dokument a potom beží ako SPA (dáta sú zo Supabase).
 import fs from "node:fs";
 
+// SPA mode (vite.config.ts) prerenders the real start shell to
+// .output/public/_shell.html, including the hydration data the client
+// entry expects. That shell IS the app entry point: copy it to
+// index.html for Capacitor. The hand-written shell below is only a
+// fallback for builds without SPA mode (it hydrates an empty document
+// and stays black, which is why SPA mode is enabled).
+if (fs.existsSync(".output/public/_shell.html")) {
+  fs.copyFileSync(".output/public/_shell.html", ".output/public/index.html");
+  console.log("index.html copied from _shell.html (SPA shell)");
+  process.exit(0);
+}
+console.warn("WARNING: _shell.html not found, falling back to hand-written shell");
+
 const dir = ".output/public/assets";
 const files = fs.readdirSync(dir);
 
