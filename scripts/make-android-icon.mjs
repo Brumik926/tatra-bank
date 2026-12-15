@@ -77,8 +77,10 @@ if (fs.existsSync(gradlePath)) {
     gradle += `
 
 // Added by scripts/make-android-icon.mjs (capacitor:sync:after hook).
-android.applicationVariants.all { variant ->
-    variant.outputs.all { outputFileName = "Tatra banka.apk" }
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.each { output -> output.outputFileName.set("Tatra banka.apk") }
+    }
 }
 tasks.named("assembleDebug") {
     doLast {
