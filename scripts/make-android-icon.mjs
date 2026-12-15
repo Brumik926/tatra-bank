@@ -82,10 +82,12 @@ androidComponents {
         variant.outputs.each { output -> output.outputFileName.set("Tatra banka.apk") }
     }
 }
-tasks.named("assembleDebug") {
-    doLast {
-        def dir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
-        new File(dir, "app-debug.apk").bytes = new File(dir, "Tatra banka.apk").bytes
+tasks.configureEach { task ->
+    if (task.name == "assembleDebug") {
+        task.doLast {
+            def dir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
+            new File(dir, "app-debug.apk").bytes = new File(dir, "Tatra banka.apk").bytes
+        }
     }
 }
 `;
