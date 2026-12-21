@@ -28,7 +28,7 @@ import { executePayment } from "@/lib/payments.functions";
 import { executePaymentNative } from "@/lib/payments-native";
 import { checkSufficientFunds, parseAmount, paymentFormSchema, type PaymentForm } from "@/lib/payment-schema";
 import { CATEGORIES, PAYMENT_CATEGORIES } from "@/lib/categories";
-import { formatIban, normalizeIban, isValidIban, getBankByIban } from "@/lib/iban";
+import { formatIban, formatIbanInput, normalizeIban, isValidIban, getBankByIban } from "@/lib/iban";
 import { formatAmount, formatShortDate, todayIso } from "@/lib/format";
 import { createRecipient, createTemplate } from "@/services/bank";
 import { bankErrorMessage } from "@/lib/errors";
@@ -440,8 +440,7 @@ function PaymentPage() {
             autoCapitalize="characters"
             spellCheck={false}
             value={draft.iban}
-            onChange={(e) => set("iban", e.target.value.toUpperCase())}
-            onBlur={() => draft.iban && set("iban", formatIban(draft.iban))}
+            onChange={(e) => set("iban", formatIbanInput(e.target.value))}
             error={errors.iban}
             placeholder="SK00 0000 0000 0000 0000 0000"
           />

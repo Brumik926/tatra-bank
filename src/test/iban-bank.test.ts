@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getBankByIban, swiftFromIban } from "@/lib/iban";
+import { formatIbanInput, getBankByIban, swiftFromIban } from "@/lib/iban";
 import { paymentFormSchema } from "@/lib/payment-schema";
 
 const codes = [
@@ -34,5 +34,14 @@ describe("Bank and SWIFT from recipient IBAN", () => {
       accountId: "11111111-1111-4111-8111-111111111111", recipientName: "Príjemca",
       iban, amount: 12.5, currency: "EUR", executionDate: "2026-12-10", category: "prevody",
     }).success).toBe(true);
+  });
+});
+describe("IBAN input formatting", () => {
+  it("groups into fours while typing and caps Slovak IBAN at 24 characters", () => {
+    expect(formatIbanInput("sk3112000000")).toBe("SK31 1200 0000");
+    expect(formatIbanInput("SK31120000001987426375419999")).toBe("SK31 1200 0000 1987 4263 7541");
+  });
+  it("caps unknown countries at the 34-character IBAN maximum", () => {
+    expect(formatIbanInput("XX" + "1".repeat(40)).replace(/ /g, "")).toHaveLength(34);
   });
 });

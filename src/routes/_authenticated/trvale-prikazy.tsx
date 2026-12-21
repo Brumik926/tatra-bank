@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { FREQUENCIES, standingOrderSchema, zodErrors } from "@/lib/forms";
 import { formatAmount, formatShortDate, todayIso } from "@/lib/format";
-import { formatIban } from "@/lib/iban";
+import { formatIban, formatIbanInput } from "@/lib/iban";
 import { bankErrorMessage } from "@/lib/errors";
 import { createStandingOrder, deleteStandingOrder, updateStandingOrder, type StandingOrder } from "@/services/bank";
 
@@ -198,7 +198,7 @@ function StandingOrdersPage() {
             <SelectField id="so-acc" label="Z účtu" value={draft.account_id} onChange={(e) => set("account_id", e.target.value)} options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={errors["account_id"]} />
             <TextField id="so-name" label="Názov príkazu" required maxLength={60} value={draft.name} onChange={(e) => set("name", e.target.value)} error={errors["name"]} />
             <TextField id="so-rname" label="Názov príjemcu" required maxLength={70} value={draft.recipient_name} onChange={(e) => set("recipient_name", e.target.value)} error={errors["recipient_name"]} />
-            <TextField id="so-iban" label="IBAN" required autoCapitalize="characters" value={draft.iban} onChange={(e) => set("iban", e.target.value.toUpperCase())} onBlur={() => set("iban", formatIban(draft.iban))} error={errors["iban"]} />
+            <TextField id="so-iban" label="IBAN" required autoCapitalize="characters" value={draft.iban} onChange={(e) => set("iban", formatIbanInput(e.target.value))} error={errors["iban"]} />
             <TextField id="so-amount" label="Suma (EUR)" required inputMode="decimal" placeholder="0,00" value={draft.amount} onChange={(e) => set("amount", e.target.value)} error={errors["amount"]} />
             <SelectField id="so-freq" label="Frekvencia" value={draft.frequency} onChange={(e) => set("frequency", e.target.value as Draft["frequency"])} options={FREQUENCIES.map((f) => ({ value: f.value, label: f.label }))} />
             <FieldShell label="Prvá / ďalšia platba" required htmlFor="so-next" error={errors["next_date"]}>

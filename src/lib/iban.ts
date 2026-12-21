@@ -84,6 +84,13 @@ export function formatIban(value: string | null | undefined): string {
   return normalizeIban(value).replace(/(.{4})/g, "$1 ").trim();
 }
 
+/** Live input formatting: groups of four, capped at the country's IBAN length (34 max). */
+export function formatIbanInput(value: string): string {
+  const cleaned = normalizeIban(value).replace(/[^A-Z0-9]/g, "");
+  const max = COUNTRY_LENGTHS[cleaned.slice(0, 2)] ?? 34;
+  return formatIban(cleaned.slice(0, max));
+}
+
 export function ibanGroups(value: string | null | undefined): string[] {
   return formatIban(value).split(" ").filter(Boolean);
 }

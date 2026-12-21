@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { recipientSchema, templateSchema, zodErrors } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
-import { formatIban, normalizeIban } from "@/lib/iban";
+import { formatIban, formatIbanInput, normalizeIban } from "@/lib/iban";
 import { bankErrorMessage } from "@/lib/errors";
 import {
   createRecipient,
@@ -303,7 +303,7 @@ function RecipientsPage() {
         {rDraft ? (
           <form onSubmit={submitRecipient} noValidate className="flex flex-col gap-4">
             <TextField id="r-name" label="Názov príjemcu" required maxLength={70} value={rDraft.name} onChange={(e) => setRDraft({ ...rDraft, name: e.target.value })} error={errors["name"]} />
-            <TextField id="r-iban" label="IBAN" required autoCapitalize="characters" value={rDraft.iban} onChange={(e) => setRDraft({ ...rDraft, iban: e.target.value.toUpperCase() })} onBlur={() => setRDraft({ ...rDraft, iban: formatIban(rDraft.iban) })} error={errors["iban"]} />
+            <TextField id="r-iban" label="IBAN" required autoCapitalize="characters" value={rDraft.iban} onChange={(e) => setRDraft({ ...rDraft, iban: formatIbanInput(e.target.value) })} error={errors["iban"]} />
             <TextField id="r-note" label="Poznámka" maxLength={140} value={rDraft.note} onChange={(e) => setRDraft({ ...rDraft, note: e.target.value })} error={errors["note"]} />
             <ToggleRow id="r-fav" label="Rýchla platba" description="Zobraziť na domovskej obrazovke" checked={rDraft.is_favorite} onCheckedChange={(v) => setRDraft({ ...rDraft, is_favorite: v })} />
             <Button type="submit" variant="bank" size="xl" disabled={saveR.isPending}>
@@ -319,7 +319,7 @@ function RecipientsPage() {
           <form onSubmit={submitTemplate} noValidate className="flex flex-col gap-4">
             <TextField id="t-name" label="Názov šablóny" required maxLength={60} value={tDraft.name} onChange={(e) => setTDraft({ ...tDraft, name: e.target.value })} error={errors["name"]} />
             <TextField id="t-rname" label="Názov príjemcu" required maxLength={70} value={tDraft.recipient_name} onChange={(e) => setTDraft({ ...tDraft, recipient_name: e.target.value })} error={errors["recipient_name"]} />
-            <TextField id="t-iban" label="IBAN" required autoCapitalize="characters" value={tDraft.iban} onChange={(e) => setTDraft({ ...tDraft, iban: e.target.value.toUpperCase() })} onBlur={() => setTDraft({ ...tDraft, iban: formatIban(tDraft.iban) })} error={errors["iban"]} />
+            <TextField id="t-iban" label="IBAN" required autoCapitalize="characters" value={tDraft.iban} onChange={(e) => setTDraft({ ...tDraft, iban: formatIbanInput(e.target.value) })} error={errors["iban"]} />
             <TextField id="t-amount" label="Suma (EUR)" inputMode="decimal" placeholder="0,00" value={tDraft.amount} onChange={(e) => setTDraft({ ...tDraft, amount: e.target.value })} error={errors["amount"]} />
             <TextField id="t-vs" label="Variabilný symbol" inputMode="numeric" maxLength={10} value={tDraft.variable_symbol} onChange={(e) => setTDraft({ ...tDraft, variable_symbol: e.target.value.replace(/\D/g, "") })} error={errors["variable_symbol"]} />
             <TextField id="t-ss" label="Špecifický symbol" inputMode="numeric" maxLength={10} value={tDraft.specific_symbol} onChange={(e) => setTDraft({ ...tDraft, specific_symbol: e.target.value.replace(/\D/g, "") })} error={errors["specific_symbol"]} />
