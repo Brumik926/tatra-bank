@@ -33,11 +33,11 @@ automatizácia doň zapisovať nemôže:
   a posledné riadky jeho výpisu.
 - Hotový inštalačný balíček nájdeš v úspešnom behu dole v časti
   **Artifacts** pod názvom **tatra-bank-apk**. Stiahni ho a rozbaľ,
-  vnútri je `app-debug.apk`.
+  vnútri je `Tatra banka.apk`.
 
 ## Inštalácia a kontrola spustenia
 
-1. Prenes `app-debug.apk` do telefónu a nainštaluj ho. Android sa môže
+1. Prenes `Tatra banka.apk` do telefónu a nainštaluj ho. Android sa môže
    opýtať na povolenie inštalovať z neznámeho zdroja — povoľ ho len
    pre aplikáciu, z ktorej APK otváraš.
 2. Spusti aplikáciu **Tatra banka**. Má sa zobraziť prihlasovacia obrazovka
