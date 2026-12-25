@@ -51,6 +51,7 @@ function MenuPage() {
         <Group icon={<BarChart3 className={ic} strokeWidth={1.4} />} label="Účty a platby">
           <NavRow label="Pohyby" to="/pohyby" />
           <NavRow label="Nová platba" to="/platba" />
+          <NavRow label="Presun medzi účtami" to="/presun" />
           <NavRow label="Príjemcovia" to="/prijemcovia" />
           <NavRow label="Šablóny" to="/sablony" />
           <NavRow label="Trvalé príkazy" to="/trvale-prikazy" />

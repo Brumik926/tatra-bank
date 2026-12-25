@@ -55,7 +55,7 @@ export const TX_TYPE_LABELS: Record<string, { in: string; out: string }> = {
   transfer_out: { in: "Odoslaná platba", out: "Odoslaná platba" },
   card: { in: "Vrátenie na kartu", out: "VE POS nákup" },
   standing_order: { in: "Trvalý príkaz", out: "Trvalý príkaz" },
-  internal: { in: "Prevod medzi účtami", out: "Prevod medzi účtami" },
+  internal: { in: "Presun z vlastného účtu", out: "Presun na vlastný účet" },
 };
 
 export function txTypeLabel(txType: string, direction: string): string {

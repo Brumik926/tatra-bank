@@ -164,6 +164,13 @@ function AccountDetail() {
       </Section>
 
       <section className="bg-canvas px-5 py-6">
+        {accounts.length > 1 ? (
+          <Button asChild variant="bankOutline" size="xl" className="mb-5">
+            <Link to="/presun" search={{ from: account.id }}>
+              <ArrowLeftRight className="h-6 w-6" strokeWidth={1.6} /> Presunúť peniaze
+            </Link>
+          </Button>
+        ) : null}
         <div className="grid grid-cols-4 gap-3">
           <Link to="/pohyby" search={{ account: account.id }} className="flex flex-col items-center gap-2 text-center transition-transform active:scale-95">
             <ActionTile icon={ArrowLeftRight} />

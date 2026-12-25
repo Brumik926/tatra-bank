@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Mail, Phone, Pencil, Info, ShoppingCart, Star, SlidersHorizontal, MapPin, Landmark } from "lucide-react";
+import { Mail, Phone, Pencil, Info, ShoppingCart, Star, SlidersHorizontal, MapPin, Landmark, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
 import {
   accountsQuery,
@@ -25,6 +25,7 @@ import { RecipientAvatar } from "@/components/bank/Avatar";
 import { CategoryDonut } from "@/components/bank/CategoryDonut";
 import { HomeEditSheet } from "@/components/bank/HomeEditSheet";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { balanceHistory, monthKeyOf, summarizeMonth } from "@/lib/stats";
 import { categoryOf } from "@/lib/categories";
 import { EXCHANGE_RATES } from "@/lib/rates";
@@ -115,6 +116,13 @@ function Home() {
               </div>
             </Link>
           ))}
+          {accounts.length > 1 ? (
+            <Button asChild variant="bankOutline" size="xl">
+              <Link to="/presun">
+                <ArrowLeftRight className="h-6 w-6" strokeWidth={1.6} /> Presunúť peniaze medzi účtami
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </Section>
 

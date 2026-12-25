@@ -21,6 +21,7 @@ import { Route as AuthenticatedMenuRouteImport } from './routes/_authenticated/m
 import { Route as AuthenticatedNastaveniaRouteImport } from './routes/_authenticated/nastavenia'
 import { Route as AuthenticatedNotifikacieRouteImport } from './routes/_authenticated/notifikacie'
 import { Route as AuthenticatedPlatbaRouteImport } from './routes/_authenticated/platba'
+import { Route as AuthenticatedPresunRouteImport } from './routes/_authenticated/presun'
 import { Route as AuthenticatedPohybyRouteImport } from './routes/_authenticated/pohyby'
 import { Route as AuthenticatedPonukyRouteImport } from './routes/_authenticated/ponuky'
 import { Route as AuthenticatedPrijemcoviaRouteImport } from './routes/_authenticated/prijemcovia'
@@ -92,6 +93,11 @@ const AuthenticatedPlatbaRoute = AuthenticatedPlatbaRouteImport.update({
   path: '/platba',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPresunRoute = AuthenticatedPresunRouteImport.update({
+  id: '/presun',
+  path: '/presun',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPohybyRoute = AuthenticatedPohybyRouteImport.update({
   id: '/pohyby',
   path: '/pohyby',
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/nastavenia': typeof AuthenticatedNastaveniaRoute
   '/notifikacie': typeof AuthenticatedNotifikacieRoute
   '/platba': typeof AuthenticatedPlatbaRoute
+  '/presun': typeof AuthenticatedPresunRoute
   '/pohyby': typeof AuthenticatedPohybyRoute
   '/ponuky': typeof AuthenticatedPonukyRoute
   '/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/nastavenia': typeof AuthenticatedNastaveniaRoute
   '/notifikacie': typeof AuthenticatedNotifikacieRoute
   '/platba': typeof AuthenticatedPlatbaRoute
+  '/presun': typeof AuthenticatedPresunRoute
   '/pohyby': typeof AuthenticatedPohybyRoute
   '/ponuky': typeof AuthenticatedPonukyRoute
   '/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/_authenticated/nastavenia': typeof AuthenticatedNastaveniaRoute
   '/_authenticated/notifikacie': typeof AuthenticatedNotifikacieRoute
   '/_authenticated/platba': typeof AuthenticatedPlatbaRoute
+  '/_authenticated/presun': typeof AuthenticatedPresunRoute
   '/_authenticated/pohyby': typeof AuthenticatedPohybyRoute
   '/_authenticated/ponuky': typeof AuthenticatedPonukyRoute
   '/_authenticated/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/nastavenia'
     | '/notifikacie'
     | '/platba'
+    | '/presun'
     | '/pohyby'
     | '/ponuky'
     | '/prijemcovia'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/nastavenia'
     | '/notifikacie'
     | '/platba'
+    | '/presun'
     | '/pohyby'
     | '/ponuky'
     | '/prijemcovia'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/_authenticated/nastavenia'
     | '/_authenticated/notifikacie'
     | '/_authenticated/platba'
+    | '/_authenticated/presun'
     | '/_authenticated/pohyby'
     | '/_authenticated/ponuky'
     | '/_authenticated/prijemcovia'
@@ -385,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatbaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/presun': {
+      id: '/_authenticated/presun'
+      path: '/presun'
+      fullPath: '/presun'
+      preLoaderRoute: typeof AuthenticatedPresunRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/pohyby': {
       id: '/_authenticated/pohyby'
       path: '/pohyby'
@@ -465,6 +484,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNastaveniaRoute: typeof AuthenticatedNastaveniaRoute
   AuthenticatedNotifikacieRoute: typeof AuthenticatedNotifikacieRoute
   AuthenticatedPlatbaRoute: typeof AuthenticatedPlatbaRoute
+  AuthenticatedPresunRoute: typeof AuthenticatedPresunRoute
   AuthenticatedPohybyRoute: typeof AuthenticatedPohybyRoute
   AuthenticatedPonukyRoute: typeof AuthenticatedPonukyRoute
   AuthenticatedPrijemcoviaRoute: typeof AuthenticatedPrijemcoviaRoute
@@ -484,6 +504,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNastaveniaRoute: AuthenticatedNastaveniaRoute,
   AuthenticatedNotifikacieRoute: AuthenticatedNotifikacieRoute,
   AuthenticatedPlatbaRoute: AuthenticatedPlatbaRoute,
+  AuthenticatedPresunRoute: AuthenticatedPresunRoute,
   AuthenticatedPohybyRoute: AuthenticatedPohybyRoute,
   AuthenticatedPonukyRoute: AuthenticatedPonukyRoute,
   AuthenticatedPrijemcoviaRoute: AuthenticatedPrijemcoviaRoute,

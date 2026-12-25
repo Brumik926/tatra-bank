@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ChevronRight, ChevronDown, CalendarDays, BookOpen, UserRound, CircleHelp, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { ChevronRight, ChevronDown, CalendarDays, BookOpen, UserRound, CircleHelp, CheckCircle2, Clock, ShieldCheck, ArrowLeftRight } from "lucide-react";
 import {
   accountsQuery,
   qk,
@@ -423,6 +423,22 @@ function PaymentPage() {
           ) : (
             <div className="h-6" />
           )}
+        </section>
+      ) : null}
+
+      {accounts.length > 1 ? (
+        <section className="bank-section py-4">
+          <Link
+            to="/presun"
+            search={account ? { from: account.id } : {}}
+            className="flex items-center justify-between gap-3 text-[1.05rem]"
+          >
+            <span className="flex items-center gap-3">
+              <ArrowLeftRight className="h-6 w-6 text-primary" strokeWidth={1.6} />
+              Presun medzi vlastnými účtami
+            </span>
+            <ChevronRight className="h-6 w-6 text-primary" />
+          </Link>
         </section>
       ) : null}
 
