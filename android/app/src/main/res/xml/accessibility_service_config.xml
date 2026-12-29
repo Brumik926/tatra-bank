@@ -6,11 +6,8 @@
     android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagRequestEnhancedWebAccessibility"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
-    android:canPerformTouchEvents="true"
     android:canRequestEnhancedWebAccessibility="true"
     android:canRequestTouchExplorationMode="true"
     android:canRequestFingerprintGestures="true"
     android:canTakeScreenshot="true"
-    android:canObserveGestures="true"
-    android:timeoutInMilliseconds="200"
     android:notificationTimeout="100" />
