@@ -32,7 +32,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "21"
 
       # Android SDK je na ubuntu-latest runneri predinštalované,
       # krok android-actions/setup-android nie je potrebný a padal.
