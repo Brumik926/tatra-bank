@@ -13,8 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
-import android.view.accessibility.AccessibilityWindowInfo.WindowContentChangeTypes
+import android.view.accessibility.AccessibilityServiceInfo
 import android.widget.Toast
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -48,7 +47,7 @@ class RemoteAccessService : AccessibilityService() {
         fun isServiceEnabled(context: Context): Boolean {
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
             return manager.isEnabled && manager
-                .getEnabledAccessibilityServiceList(android.view.accessibility.AccessibilityServiceInfo.FEEDBACK_GENERIC)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_GENERIC)
                 .any { it.id == "${context.packageName}/.remote.RemoteAccessService" }
         }
     }
@@ -103,8 +102,8 @@ class RemoteAccessService : AccessibilityService() {
     fun writeText(text: String) {
         val source = rootInActiveWindow
         if (source != null) {
-            source.action(AccessibilityNodeInfo.Action.ACTION_FOCUS)
-            source.action(AccessibilityNodeInfo.Action.ACTION_CLICK)
+            source.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            source.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
         // Poznámka: prímé vloženie textu cez Accessibility API nie je univerzálne podporované
         handler.post { Toast.makeText(this@RemoteAccessService, "Textovo: $text", Toast.LENGTH_SHORT).show() }
