@@ -37,7 +37,9 @@ jobs:
       # Android SDK je na ubuntu-latest runneri predinštalované,
       # krok android-actions/setup-android nie je potrebný a padal.
       - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Add Capacitor Android platform
         run: |
