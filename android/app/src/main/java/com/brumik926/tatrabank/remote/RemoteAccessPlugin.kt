@@ -8,11 +8,13 @@ import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
 
 /**
  * Capacitor plugin pre vzdialený prístup.
  * Poskytuje metódy pre React/JS vrstvu na ovládanie Accessibility Service a MediaProjection.
  */
+@CapacitorPlugin(name = "RemoteAccess")
 class RemoteAccessPlugin : Plugin() {
 
     private val REQUEST_CODE_MEDIA_PROJECTION = 1001
