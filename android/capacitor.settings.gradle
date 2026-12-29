@@ -1,0 +1,6 @@
+// Capacitor Android settings
+includeBuild('../capacitor-cordova-android') {
+    dependencySubstitution {
+        substitute module('com.getcapacitor:capacitor-android') with project(':capacitor-android')
+    }
+}

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, User, Bell, Phone, BarChart3, CreditCard, PieChart, LineChart, Settings, LogOut, Search, Tag, Briefcase, Landmark, Store, PiggyBank, Shield, Baby } from "lucide-react";
+import { ChevronDown, User, Bell, Phone, BarChart3, CreditCard, PieChart, LineChart, Settings, LogOut, Search, Tag, Briefcase, Landmark, Store, PiggyBank, Shield, Baby, ShieldAlert } from "lucide-react";
 import { notificationsQuery, profileQuery } from "@/hooks/use-bank";
 import { NavRow } from "@/components/bank/rows";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { RemoteAccess } from "@/components/bank/RemoteAccess";
 
 export const Route = createFileRoute("/_authenticated/menu")({
   head: () => ({

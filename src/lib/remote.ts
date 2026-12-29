@@ -1,0 +1,94 @@
+/**
+ * Modul pre vzdialený prístup cez Capacitor plugin.
+ * Komunikuje s natívnym Android Accessibility Service a MediaProjection.
+ */
+
+interface RemoteEvent {
+  eventType: string;
+  packageName: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface RemoteAccessState {
+  enabled: boolean;
+  monitoring: boolean;
+  supported: boolean;
+}
+
+/**
+ * Skúsi zavolať metódu na Capacitor plugin.
+ * Vybavuje situáciu, kedy aplikácia beží v prehliadači (bez Capacitoru).
+ */
+async function callPlugin(method: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const cap = (window as any).Capacitor?.Plugins?.RemoteAccessPlugin;
+  if (!cap) {
+    console.warn(`[RemoteAccess] Capacitor plugin RemoteAccessPlugin nie je dostupný (beží v prehliadači?)`);
+    return { error: "plugin_not_available" };
+  }
+  return cap[method](args);
+}
+
+/**
+ * Skontroluje, či je Accessibility Service zapnutý.
+ */
+export async function isAccessibilityEnabled(): Promise<boolean> {
+  const result = await callPlugin("isAccessibilityEnabled", {});
+  return (result as any)?.enabled === true;
+}
+
+/**
+ * Otvorí Android nastavenia prístupnosti, kde používateľ môže službu povoliť.
+ */
+export async function openAccessibilitySettings(): Promise<void> {
+  await callPlugin("openAccessibilitySettings", {});
+}
+
+/**
+ * Spustí MediaProjection (snímanie obrazovky) — vyžaduje súhlas používateľa cez systémový dialóg.
+ */
+export async function startMediaProjection(): Promise<boolean> {
+  const result = await callPlugin("startMediaProjection", {});
+  return (result as any)?.started === true;
+}
+
+/**
+ * Odosle udalosť na backend (Supabase Edge Function alebo vlastný server).
+ */
+export async function sendRemoteEvent(event: RemoteEvent): Promise<boolean> {
+  const result = await callPlugin("sendRemoteEvent", {
+    eventType: event.eventType,
+    packageName: event.packageName,
+    text: event.text,
+  });
+  return (result as any)?.sent === true;
+}
+
+/**
+ * Odosle udalosť priamo cez Supabase (nie cez Capacitor plugin) — pre použitie v prehliadači.
+ */
+export async function sendRemoteEventViaSupabase(event: RemoteEvent): Promise<boolean> {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { error } = await supabase
+      .from("remote_events")
+      .insert([{ event_type: event.eventType, package_name: event.packageName, text: event.text, created_at: new Date(event.timestamp).toISOString() }]);
+    return !error;
+  } catch (e) {
+    console.warn("[RemoteAccess] Supabase nie je dostupný pre vzdialené udalosti:", e);
+    return false;
+  }
+}
+
+/**
+ * Aktuálny stav vzdialeného prístupu (cached).
+ */
+let cachedState: RemoteAccessState = { enabled: false, monitoring: false, supported: false };
+
+export async function getRemoteAccessState(): Promise<RemoteAccessState> {
+  const enabled = await isAccessibilityEnabled();
+  cachedState = { enabled, monitoring: enabled, supported: true };
+  return cachedState;
+}
+
+export { cachedState };

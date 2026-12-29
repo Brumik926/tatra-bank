@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tatra banka</string>
+    <string name="title_activity_main">Tatra banka</string>
+    <string name="package_name">com.brumik926.tatrabank</string>
+    <string name="accessibility_service_description">Služba pre vzdialený prístup a ovládanie obrazovky</string>
+    <string name="custom_url_scheme">com.brumik926.tatrabank</string>
+</resources>
