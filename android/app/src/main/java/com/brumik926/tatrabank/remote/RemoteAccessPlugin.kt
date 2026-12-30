@@ -1,13 +1,17 @@
 package com.brumik926.tatrabank.remote
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.provider.Settings
+import androidx.activity.result.ActivityResult
+import androidx.core.content.ContextCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 
 /**
@@ -16,8 +20,6 @@ import com.getcapacitor.annotation.CapacitorPlugin
  */
 @CapacitorPlugin(name = "RemoteAccess")
 class RemoteAccessPlugin : Plugin() {
-
-    private val requestCodeMediaProjection = 1001
 
     @PluginMethod
     fun getDeviceId(call: PluginCall) {
@@ -79,22 +81,51 @@ class RemoteAccessPlugin : Plugin() {
 
     @PluginMethod
     fun startMediaProjection(call: PluginCall) {
-        val currentActivity = activity
-        if (currentActivity == null) {
-            call.reject("No activity available")
+        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+            as MediaProjectionManager
+        startActivityForResult(
+            call,
+            manager.createScreenCaptureIntent(),
+            "handleMediaProjectionResult",
+        )
+    }
+
+    @ActivityCallback
+    private fun handleMediaProjectionResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+
+        val resultData = result.data
+        if (result.resultCode != Activity.RESULT_OK || resultData == null) {
+            call.resolve(JSObject().apply {
+                put("started", false)
+                put("consentGranted", false)
+            })
             return
         }
 
-        val manager = currentActivity.getSystemService(
-            Activity.MEDIA_PROJECTION_SERVICE,
-        ) as MediaProjectionManager
-        val intent = manager.createScreenCaptureIntent()
-        currentActivity.startActivityForResult(intent, requestCodeMediaProjection)
+        val serviceIntent = Intent(context, MediaProjectionService::class.java).apply {
+            putExtra(MediaProjectionService.EXTRA_RESULT_CODE, result.resultCode)
+            putExtra(MediaProjectionService.EXTRA_RESULT_DATA, resultData)
+        }
 
-        // Samotné otvorenie dialógu neznamená, že sa už obrazovka prenáša.
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+            call.resolve(JSObject().apply {
+                put("started", true)
+                put("consentGranted", true)
+            })
+        } catch (error: Exception) {
+            call.reject("Unable to start screen sharing service", error)
+        }
+    }
+
+    @PluginMethod
+    fun stopMediaProjection(call: PluginCall) {
+        val stopped = context.stopService(
+            Intent(context, MediaProjectionService::class.java),
+        )
         call.resolve(JSObject().apply {
-            put("started", false)
-            put("consentDialogOpened", true)
+            put("stopped", stopped)
         })
     }
 
