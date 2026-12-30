@@ -23,9 +23,9 @@ export interface RemoteAccessState {
  * Vybavuje situáciu, kedy aplikácia beží v prehliadači (bez Capacitoru).
  */
 async function callPlugin(method: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  const cap = (window as any).Capacitor?.Plugins?.RemoteAccessPlugin;
+  const cap = (window as any).Capacitor?.Plugins?.RemoteAccess;
   if (!cap) {
-    console.warn(`[RemoteAccess] Capacitor plugin RemoteAccessPlugin nie je dostupný (beží v prehliadači?)`);
+    console.warn(`[RemoteAccess] Capacitor plugin RemoteAccess nie je dostupný (beží v prehliadači?)`);
     return { error: "plugin_not_available" };
   }
   return cap[method](args);
@@ -84,7 +84,7 @@ export async function sendRemoteEventViaSupabase(event: RemoteEvent): Promise<bo
 /**
  * Získa unikátne ID zariadenia (v prehliadači použijeme localStorage).
  */
-function getDeviceId(): string {
+function getBrowserDeviceId(): string {
   if (typeof window === 'undefined') return 'server';
   let id = localStorage.getItem('remote_device_id');
   if (!id) {
@@ -94,11 +94,19 @@ function getDeviceId(): string {
   return id;
 }
 
+async function getTargetDeviceId(): Promise<string> {
+  const result = await callPlugin("getDeviceId", {});
+  const nativeId = (result as any)?.deviceId;
+  return typeof nativeId === "string" && nativeId.length > 0
+    ? nativeId
+    : getBrowserDeviceId();
+}
+
 /**
  * Registruje zariadenie v Supabase (role: 'target' | 'controller').
  */
 export async function registerDevice(role: 'target' | 'controller', name: string): Promise<boolean> {
-  const deviceId = getDeviceId();
+  const deviceId = role === 'target' ? await getTargetDeviceId() : getBrowserDeviceId();
   const { error } = await supabase
     .from('remote_devices')
     .upsert({ device_id: deviceId, name, role }, { onConflict: 'device_id' });
