@@ -202,7 +202,11 @@ export async function registerDevice(
   });
 
   if (result.error) {
-    return { success: false, error: result.error, httpStatus: result.httpStatus };
+    return {
+      success: false,
+      error: result.error,
+      ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus }),
+    };
   }
   if (!result.device_token || result.success !== true) {
     return { success: false, error: "registration_response_incomplete" };
@@ -281,7 +285,11 @@ export async function listRegisteredDevicesResult(): Promise<{
     { "x-controller-token": controller.token },
   );
   if (result.error) {
-    return { devices: [], error: result.error, httpStatus: result.httpStatus };
+    return {
+      devices: [],
+      error: result.error,
+      ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus }),
+    };
   }
   return { devices: result.devices ?? [], error: null };
 }

@@ -26,7 +26,7 @@ type PresunSearch = { from?: string };
 export const Route = createFileRoute("/_authenticated/presun")({
   validateSearch: (s: Record<string, unknown>): PresunSearch => {
     const out: PresunSearch = {};
-    if (typeof s.from === "string" && s.from) out.from = s.from;
+    if (typeof s["from"] === "string" && s["from"]) out.from = s["from"];
     return out;
   },
   head: () => ({
