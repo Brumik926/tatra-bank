@@ -172,7 +172,7 @@ export async function registerDevice(
   role: "target" | "controller",
   name: string,
 ): Promise<boolean> {
-  const deviceId = role === "target" ? await getTargetDeviceId() : getBrowserDeviceId();
+  const deviceId = await getTargetDeviceId();
   const result = await callRemote("register_device", {
     device_id: deviceId,
     name,
