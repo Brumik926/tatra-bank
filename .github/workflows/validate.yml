@@ -29,6 +29,30 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Format changed source files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            BASE_SHA="origin/main"
+          fi
+          mapfile -t changed_files < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'src/**/*.js' 'src/**/*.jsx' 'src/**/*.ts' 'src/**/*.tsx')
+          if [ "${#changed_files[@]}" -gt 0 ]; then
+            npx prettier --write "${changed_files[@]}"
+          fi
+      - name: Upload formatted source files
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatted-pr-source
+          path: |
+            src/components/bank/RemoteController.tsx
+            src/lib/remote.ts
+            src/routes/_authenticated/remote-control.tsx
+            src/routes/_authenticated/route.tsx
+            src/routes/_authenticated/nastavenia.tsx
+          if-no-files-found: error
+          retention-days: 1
       - name: Lint changed TypeScript and JavaScript files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
