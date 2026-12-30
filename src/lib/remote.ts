@@ -85,7 +85,8 @@ async function callRemote(
       error: sessionError,
     } = await supabase.auth.getSession();
 
-    const legacyApiKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+    const legacyApiKey =
+      import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
       import.meta.env["VITE_SUPABASE_ANON_KEY"];
 
     if (sessionError || !session?.access_token || !legacyApiKey) {
