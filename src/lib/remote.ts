@@ -185,12 +185,26 @@ export async function registerDevice(
     token: result.device_token,
   });
   if (stored.error === "plugin_not_available") {
-    localStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
+    sessionStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
   } else if (stored.stored !== true) {
     return false;
   }
 
   return result.success === true;
+}
+
+async function getControllerCredentials(): Promise<{
+  deviceId: string;
+  token: string;
+} | null> {
+  const deviceId = await getTargetDeviceId();
+  const nativeToken = await callPlugin("getDeviceToken");
+  const token =
+    nativeToken.deviceToken ??
+    (typeof window !== "undefined"
+      ? sessionStorage.getItem(`remote_device_token_${deviceId}`)
+      : null);
+  return token ? { deviceId, token } : null;
 }
 
 /** Odosiela príkaz vlastnému cieľovému zariadeniu. */
@@ -199,24 +213,18 @@ export async function sendCommand(
   commandType: "tap" | "text" | "stop",
   options?: { x?: number; y?: number; text?: string },
 ): Promise<boolean> {
-  const controllerDeviceId = await getTargetDeviceId();
-  const nativeToken = await callPlugin("getDeviceToken");
-  const controllerToken =
-    nativeToken.deviceToken ??
-    (typeof window !== "undefined"
-      ? localStorage.getItem(`remote_device_token_${controllerDeviceId}`)
-      : null);
-  if (!controllerToken) return false;
+  const controller = await getControllerCredentials();
+  if (!controller) return false;
 
   const result = await callRemote(
     "send_command",
     {
       device_id: targetDeviceId,
-      controller_device_id: controllerDeviceId,
+      controller_device_id: controller.deviceId,
       command_type: commandType,
       payload: options ?? {},
     },
-    { "x-controller-token": controllerToken },
+    { "x-controller-token": controller.token },
   );
   return result.success === true;
 }
@@ -225,7 +233,13 @@ export async function sendCommand(
 export async function listRegisteredDevices(): Promise<
   { device_id: string; name: string; role: "target" | "controller"; last_seen?: string | null }[]
 > {
-  const result = await callRemote("list_devices");
+  const controller = await getControllerCredentials();
+  if (!controller) return [];
+  const result = await callRemote(
+    "list_devices",
+    { controller_device_id: controller.deviceId },
+    { "x-controller-token": controller.token },
+  );
   return (result.devices ?? []).filter(
     (device): device is { device_id: string; name: string; role: "target" | "controller"; last_seen?: string | null } =>
       device.role === "target" || device.role === "controller",
@@ -234,7 +248,13 @@ export async function listRegisteredDevices(): Promise<
 
 /** Zruší autorizáciu zariadenia; jeho uložený token prestane platiť. */
 export async function revokeDevice(deviceId: string): Promise<boolean> {
-  const result = await callRemote("revoke_device", { device_id: deviceId });
+  const controller = await getControllerCredentials();
+  if (!controller) return false;
+  const result = await callRemote(
+    "revoke_device",
+    { device_id: deviceId, controller_device_id: controller.deviceId },
+    { "x-controller-token": controller.token },
+  );
   return result.success === true;
 }
 
@@ -252,9 +272,16 @@ export function subscribeToEvents(
   const seenEventKeys = new Set<string>();
 
   const poll = async () => {
-    const result = await callRemote("list_events", {
-      device_id: targetDeviceId,
-    });
+    const controller = await getControllerCredentials();
+    if (!controller) return;
+    const result = await callRemote(
+      "list_events",
+      {
+        device_id: targetDeviceId,
+        controller_device_id: controller.deviceId,
+      },
+      { "x-controller-token": controller.token },
+    );
     if (!active || !result.events?.length) return;
 
     const events = [...result.events].reverse();
@@ -283,7 +310,13 @@ export function subscribeToEvents(
 export async function listTargetDevices(): Promise<
   { device_id: string; name: string }[]
 > {
-  const result = await callRemote("list_devices", { role: "target" });
+  const controller = await getControllerCredentials();
+  if (!controller) return [];
+  const result = await callRemote(
+    "list_devices",
+    { role: "target", controller_device_id: controller.deviceId },
+    { "x-controller-token": controller.token },
+  );
   return result.devices ?? [];
 }
 
