@@ -480,7 +480,7 @@ export async function sendWebCommand(
   },
 ): Promise<boolean> {
   const controller = await getWebControllerCredentials();
-  if (!controller) return false;
+  if (!controller) return sendCommand(targetDeviceId, commandType, payload);
   const result = await callRemote(
     "send_command",
     {
@@ -491,7 +491,11 @@ export async function sendWebCommand(
     },
     { "x-controller-token": controller.token },
   );
-  return result.success === true;
+  if (result.success === true) return true;
+  if (result.error === "controller_unauthorized") {
+    return sendCommand(targetDeviceId, commandType, payload);
+  }
+  return false;
 }
 
 /** Získa živý snímok pre webový ovládač. */
