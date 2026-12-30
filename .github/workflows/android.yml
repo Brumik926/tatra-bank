@@ -21,6 +21,11 @@ jobs:
           node-version: "24"
           cache: "npm"
 
+      # package.json is updated by the app generator; keep the lockfile
+      # synchronized before npm ci enforces a clean, reproducible install.
+      - name: Synchronize npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install dependencies
         run: npm ci
 
@@ -36,8 +41,7 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      # Android SDK je na ubuntu-latest runneri predinštalované,
-      # krok android-actions/setup-android nie je potrebný a padal.
+      # Android SDK is preinstalled on ubuntu-latest.
       - name: Accept Android SDK licenses
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
@@ -63,3 +67,5 @@ jobs:
         with:
           name: tatra-bank-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

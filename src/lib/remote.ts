@@ -488,7 +488,10 @@ export async function sendWebCommand(
   },
 ): Promise<boolean> {
   const controller = await getWebControllerCredentials();
-  if (!controller) return sendCommand(targetDeviceId, commandType, payload);
+  // A web controller must never fall back to the native app's controller token.
+  // Missing browser credentials should fail closed and ask the user to register
+  // this browser, preserving the separate identity of each controller.
+  if (!controller) return false;
   const result = await callRemote(
     "send_command",
     {
@@ -499,11 +502,7 @@ export async function sendWebCommand(
     },
     { "x-controller-token": controller.token },
   );
-  if (result.success === true) return true;
-  if (result.error === "controller_unauthorized") {
-    return sendCommand(targetDeviceId, commandType, payload);
-  }
-  return false;
+  return result.success === true;
 }
 
 /** Získa živý snímok pre webový ovládač. */
