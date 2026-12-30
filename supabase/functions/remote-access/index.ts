@@ -253,7 +253,8 @@ Deno.serve(async (req: Request) => {
 
   if (operation === "send_command") {
     const commandType = typeof body.command_type === "string" ? body.command_type : "";
-    if (!["tap", "text", "stop"].includes(commandType)) return reply({ error: "invalid_command_type" }, 400);
+    const allowedCommands = ["tap", "long_press", "swipe", "text", "back", "home", "stop"];
+    if (!allowedCommands.includes(commandType)) return reply({ error: "invalid_command_type" }, 400);
 
     if (!await isAuthorizedController()) {
       return reply({ error: "controller_unauthorized" }, 401);
@@ -270,8 +271,33 @@ Deno.serve(async (req: Request) => {
     if (targetError || !target) return reply({ error: "target_not_found" }, 404);
 
     const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
-      ? body.payload
+      ? body.payload as Record<string, unknown>
       : {};
+    const validCoordinate = (value: unknown) =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 20000;
+    const validDuration = (value: unknown, min: number, max: number) =>
+      typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+
+    if (commandType === "tap" &&
+      (!validCoordinate(payload.x) || !validCoordinate(payload.y))) {
+      return reply({ error: "invalid_tap_coordinates" }, 400);
+    }
+    if (commandType === "long_press" &&
+      (!validCoordinate(payload.x) || !validCoordinate(payload.y) ||
+        !validDuration(payload.duration_ms, 550, 2000))) {
+      return reply({ error: "invalid_long_press_payload" }, 400);
+    }
+    if (commandType === "swipe" &&
+      (!validCoordinate(payload.x) || !validCoordinate(payload.y) ||
+        !validCoordinate(payload.end_x) || !validCoordinate(payload.end_y) ||
+        !validDuration(payload.duration_ms, 100, 2000))) {
+      return reply({ error: "invalid_swipe_payload" }, 400);
+    }
+    if (commandType === "text" &&
+      (typeof payload.text !== "string" || !payload.text.trim() || payload.text.length > 2000)) {
+      return reply({ error: "invalid_text_payload" }, 400);
+    }
+
     const { error } = await admin.from("remote_commands").insert({
       device_id: deviceId,
       command_type: commandType,

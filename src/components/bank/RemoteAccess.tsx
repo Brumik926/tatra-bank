@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Cpu, MousePointer2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -90,6 +91,8 @@ export function RemoteAccess() {
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameTimestamp, setFrameTimestamp] = useState<string | null>(null);
   const [frameCheckTime, setFrameCheckTime] = useState(() => Date.now());
+  const [textDraft, setTextDraft] = useState("");
+  const pointerStart = useRef<{ x: number; y: number; time: number } | null>(null);
 
   const frameIsLive =
     frameTimestamp !== null &&
@@ -303,6 +306,33 @@ export function RemoteAccess() {
     setMessage(sent ? `Poslaný klik na (${x}, ${y}).` : "Príkaz sa nepodarilo odoslať.");
   };
 
+  const handleSendGesture = async (
+    command: "long_press" | "swipe",
+    payload: Record<string, number>,
+  ) => {
+    if (!targetDeviceId) return;
+    const sent = await sendCommand(targetDeviceId, command, payload);
+    setMessage(
+      sent
+        ? command === "long_press"
+          ? "Dlhé podržanie bolo odoslané."
+          : "Potiahnutie bolo odoslané."
+        : "Príkaz sa nepodarilo odoslať.",
+    );
+  };
+
+  const handleSendNavigation = async (command: "back" | "home") => {
+    if (!targetDeviceId) return;
+    const sent = await sendCommand(targetDeviceId, command);
+    setMessage(
+      sent
+        ? command === "back"
+          ? "Príkaz Späť bol odoslaný."
+          : "Príkaz Domov bol odoslaný."
+        : "Príkaz sa nepodarilo odoslať.",
+    );
+  };
+
   const handleSendText = async (text: string) => {
     if (!targetDeviceId) return;
     const sent = await sendCommand(targetDeviceId, "text", { text });
@@ -351,8 +381,9 @@ export function RemoteAccess() {
           <CardHeader>
             <CardTitle>Cieľové zariadenie</CardTitle>
             <CardDescription>
-              Zaregistrujte telefón. Zdieľanie obrazovky vyžaduje samostatný súhlas Androidu;
-              vzdialené dotyky navyše vyžadujú službu prístupnosti.
+              Službu prístupnosti povoľte v Androide raz. Snímanie obrazovky spustite a potvrďte
+              systémový súhlas; potom môže bežať na pozadí s trvalým oznámením, kým ho nezastavíte
+              vy alebo Android. Po ukončení relácie bude potrebné nové potvrdenie.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -521,8 +552,9 @@ export function RemoteAccess() {
                       src={frameUrl}
                       alt="Aktuálny snímok obrazovky cieľového zariadenia"
                       className="max-h-[480px] w-full cursor-crosshair rounded border bg-black object-contain"
-                      title="Kliknutím odošlete dotyk na cieľové zariadenie"
-                      onClick={(event) => {
+                      title="Ťuknutie: krátke stlačenie • Podržanie: aspoň 550 ms • Potiahnutie: posuňte prst alebo kurzor"
+                      style={{ touchAction: "none" }}
+                      onPointerDown={(event) => {
                         const image = event.currentTarget;
                         const rect = image.getBoundingClientRect();
                         const scale = Math.min(
@@ -533,9 +565,56 @@ export function RemoteAccess() {
                         const offsetY = (rect.height - image.naturalHeight * scale) / 2;
                         const x = Math.round((event.clientX - rect.left - offsetX) / scale);
                         const y = Math.round((event.clientY - rect.top - offsetY) / scale);
-                        if (x >= 0 && y >= 0 && x < image.naturalWidth && y < image.naturalHeight) {
-                          void handleSendTap(x, y);
+                        pointerStart.current =
+                          x >= 0 && y >= 0 && x < image.naturalWidth && y < image.naturalHeight
+                            ? { x, y, time: Date.now() }
+                            : null;
+                        image.setPointerCapture(event.pointerId);
+                      }}
+                      onPointerUp={(event) => {
+                        const start = pointerStart.current;
+                        pointerStart.current = null;
+                        if (!start) return;
+                        const image = event.currentTarget;
+                        const rect = image.getBoundingClientRect();
+                        const scale = Math.min(
+                          rect.width / image.naturalWidth,
+                          rect.height / image.naturalHeight,
+                        );
+                        const offsetX = (rect.width - image.naturalWidth * scale) / 2;
+                        const offsetY = (rect.height - image.naturalHeight * scale) / 2;
+                        const endX = Math.round((event.clientX - rect.left - offsetX) / scale);
+                        const endY = Math.round((event.clientY - rect.top - offsetY) / scale);
+                        if (
+                          endX < 0 ||
+                          endY < 0 ||
+                          endX >= image.naturalWidth ||
+                          endY >= image.naturalHeight
+                        )
+                          return;
+                        const distance = Math.hypot(endX - start.x, endY - start.y);
+                        const elapsed = Date.now() - start.time;
+                        const duration = Math.max(100, Math.min(elapsed, 2000));
+                        if (distance > 18) {
+                          void handleSendGesture("swipe", {
+                            x: start.x,
+                            y: start.y,
+                            end_x: endX,
+                            end_y: endY,
+                            duration_ms: duration,
+                          });
+                        } else if (elapsed >= 550) {
+                          void handleSendGesture("long_press", {
+                            x: start.x,
+                            y: start.y,
+                            duration_ms: duration,
+                          });
+                        } else {
+                          void handleSendTap(start.x, start.y);
                         }
+                      }}
+                      onPointerCancel={() => {
+                        pointerStart.current = null;
                       }}
                     />
                   ) : (
@@ -551,15 +630,41 @@ export function RemoteAccess() {
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={() => void handleSendTap(100, 100)}>Klik (100,100)</Button>
-                  <Button onClick={() => void handleSendTap(500, 500)}>Klik (500,500)</Button>
-                  <Button variant="outline" onClick={() => void handleSendText("Ahoj z ovládača")}>
-                    Poslať text
+                  <Button variant="outline" onClick={() => void handleSendNavigation("back")}>
+                    Späť
                   </Button>
-                  <Button variant="destructive" onClick={() => void handleSendStop()}>
-                    STOP
+                  <Button variant="outline" onClick={() => void handleSendNavigation("home")}>
+                    Domov
                   </Button>
                 </div>
+                <div className="flex gap-2">
+                  <Input
+                    value={textDraft}
+                    onChange={(event) => setTextDraft(event.target.value)}
+                    placeholder="Text na odoslanie…"
+                    maxLength={2000}
+                    aria-label="Text na odoslanie do cieľového telefónu"
+                  />
+                  <Button
+                    onClick={() => {
+                      if (textDraft.trim()) void handleSendText(textDraft);
+                    }}
+                    disabled={!textDraft.trim()}
+                  >
+                    Poslať text
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Na obraze: krátke ťuknutie = klik, podržanie aspoň 550 ms = dlhé stlačenie, pohyb
+                  = potiahnutie.
+                </p>
+                <Button
+                  className="w-full"
+                  variant="destructive"
+                  onClick={() => void handleSendStop()}
+                >
+                  STOP vzdialeného ovládania
+                </Button>
 
                 <div className="max-h-60 overflow-auto rounded border bg-muted/50 p-2 font-mono text-xs">
                   {events.length === 0 ? (
