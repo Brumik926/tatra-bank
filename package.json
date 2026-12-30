@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "capacitor:prepare": "node scripts/prepare-capacitor-web.mjs",
     "capacitor:sync:after": "node scripts/make-android-icon.mjs"
   },
   "overrides": {
