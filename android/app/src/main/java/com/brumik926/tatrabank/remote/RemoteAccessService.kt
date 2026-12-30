@@ -403,6 +403,9 @@ object RemoteEventSender {
                     "command_type" to item.optString("command_type").takeIf { it.isNotBlank() },
                     "x" to if (payload.has("x") && !payload.isNull("x")) payload.optDouble("x") else null,
                     "y" to if (payload.has("y") && !payload.isNull("y")) payload.optDouble("y") else null,
+                    "end_x" to if (payload.has("end_x") && !payload.isNull("end_x")) payload.optDouble("end_x") else null,
+                    "end_y" to if (payload.has("end_y") && !payload.isNull("end_y")) payload.optDouble("end_y") else null,
+                    "duration_ms" to if (payload.has("duration_ms") && !payload.isNull("duration_ms")) payload.optLong("duration_ms") else null,
                     "text_value" to if (payload.has("text") && !payload.isNull("text")) payload.optString("text") else null,
                 )
             }
