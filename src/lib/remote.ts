@@ -469,7 +469,7 @@ export async function listWebTargetDevices(): Promise<{ device_id: string; name:
 /** Pošle príkaz z webového ovládača bez použitia natívneho tokenu telefónu. */
 export async function sendWebCommand(
   targetDeviceId: string,
-  commandType: "tap" | "long_press" | "swipe" | "text" | "back" | "home",
+  commandType: "tap" | "long_press" | "swipe" | "text" | "back" | "home" | "stop",
   payload?: {
     x?: number;
     y?: number;
