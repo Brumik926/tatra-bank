@@ -103,7 +103,7 @@ export function RemoteAccess() {
     let active = true;
     const pollFrame = async () => {
       const frame = await getLatestFrame(targetDeviceId);
-      if (!active || !frame.url) return;
+      if (!active) return;
       setFrameUrl(frame.url);
       setFrameTimestamp(frame.capturedAt);
     };
