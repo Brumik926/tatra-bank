@@ -135,7 +135,7 @@ class RemoteAccessService : AccessibilityService() {
     override fun onDestroy() {
         isMonitoring = false
         handler.removeCallbacksAndMessages(null)
-        notificationManager.cancel(1)
+        if (::notificationManager.isInitialized) notificationManager.cancel(1)
         super.onDestroy()
     }
 
