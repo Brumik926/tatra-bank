@@ -35,6 +35,25 @@ import {
 
 type Role = "target" | "controller";
 
+function registrationErrorMessage(error: string, status?: number): string {
+  const messages: Record<string, string> = {
+    not_authenticated: "Prihlasovacia relácia sa nenašla alebo vypršala. Zatvorte a znovu otvorte aplikáciu; účet ani údaje nemažte.",
+    user_unauthorized: "Server odmietol overiť existujúce prihlásenie. Skontrolujte internetové pripojenie a skúste to znova.",
+    remote_backend_unavailable: "Registračný server nie je dostupný. Skontrolujte internetové pripojenie.",
+    device_belongs_to_another_account: "Toto zariadenie je už priradené k inému účtu.",
+    invalid_device_id: "Telefón neposkytol platné identifikačné číslo zariadenia.",
+    device_lookup_failed: "Server nedokázal načítať registráciu zariadenia.",
+    device_registration_failed: "Server nedokázal zaregistrovať zariadenie.",
+    token_storage_failed: "Server zariadenie prijal, ale telefón nedokázal bezpečne uložiť jeho prístupový token.",
+    plugin_not_available: "V aplikácii chýba natívna podpora vzdialeného prístupu. Je potrebné opraviť zostavenie aplikácie.",
+    invalid_server_response: "Registračný server vrátil neplatnú odpoveď.",
+    registration_response_incomplete: "Registračný server nepotvrdil úplnú registráciu.",
+    device_id_unavailable: "Nepodarilo sa získať identifikátor tohto telefónu.",
+    remote_request_failed: "Registračný server požiadavku odmietol.",
+  };
+  return (messages[error] ?? "Registrácia zlyhala: " + error) + (status ? " Kód HTTP: " + status + "." : "");
+}
+
 type RemoteEvent = {
   event_type: string;
   package_name: string | null;
@@ -136,9 +155,9 @@ export function RemoteAccess() {
   const handleEnable = async () => {
     setLoading(true);
     try {
-      const registered = await registerDevice("target", "Môj cieľ");
-      if (!registered) {
-        setMessage("Registrácia zariadenia zlyhala. Skontrolujte prihlásenie.");
+      const registration = await registerDevice("target", "Môj cieľ");
+      if (!registration.success) {
+        setMessage(registrationErrorMessage(registration.error, registration.httpStatus));
         return;
       }
 
@@ -163,13 +182,13 @@ export function RemoteAccess() {
   const handleRegisterController = async () => {
     setLoading(true);
     try {
-      const registered = await registerDevice("controller", "Môj ovládač");
+      const registration = await registerDevice("controller", "Môj ovládač");
       setMessage(
-        registered
+        registration.success
           ? "Ovládacie zariadenie je zaregistrované."
-          : "Registrácia ovládača zlyhala. Skontrolujte prihlásenie.",
+          : registrationErrorMessage(registration.error, registration.httpStatus),
       );
-      if (registered) {
+      if (registration.success) {
         setTargetDevices(await listTargetDevices());
         setRegisteredDevices(await listRegisteredDevices());
       }
@@ -184,9 +203,9 @@ export function RemoteAccess() {
   const handleStartProjection = async () => {
     setLoading(true);
     try {
-      const registered = await registerDevice("target", "Môj cieľ");
-      if (!registered) {
-        setMessage("Pred zdieľaním obrazovky sa prihláste a zaregistrujte toto zariadenie.");
+      const registration = await registerDevice("target", "Môj cieľ");
+      if (!registration.success) {
+        setMessage(registrationErrorMessage(registration.error, registration.httpStatus));
         return;
       }
 
