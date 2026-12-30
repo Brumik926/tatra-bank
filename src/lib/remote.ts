@@ -25,6 +25,7 @@ interface RegisteredDevice {
 
 interface RemoteFunctionResponse {
   success?: boolean;
+  httpStatus?: number;
   error?: string;
   device_token?: string;
   frame_url?: string | null;
@@ -110,8 +111,13 @@ async function callRemote(
       body: JSON.stringify({ operation, ...payload }),
     });
 
-    const result = (await response.json()) as RemoteFunctionResponse;
-    return response.ok ? result : { error: result.error ?? "remote_request_failed" };
+    let result: RemoteFunctionResponse = {};
+    try {
+      result = (await response.json()) as RemoteFunctionResponse;
+    } catch {
+      result = { error: "invalid_server_response" };
+    }
+    return response.ok ? result : { error: result.error ?? "remote_request_failed", httpStatus: response.status };
   } catch (error) {
     console.warn("[RemoteAccess] Backend vzdialeného prístupu nie je dostupný.", error);
     return { error: "remote_backend_unavailable" };
@@ -170,29 +176,42 @@ async function getTargetDeviceId(): Promise<string> {
 }
 
 /** Zaregistruje zariadenie v oddelenom vzdialenom backende. */
+export type DeviceRegistrationResult =
+  | { success: true }
+  | { success: false; error: string; httpStatus?: number };
+
 export async function registerDevice(
   role: "target" | "controller",
   name: string,
-): Promise<boolean> {
+): Promise<DeviceRegistrationResult> {
   const deviceId = await getTargetDeviceId();
+  if (!deviceId || deviceId === "server") return { success: false, error: "device_id_unavailable" };
+
   const result = await callRemote("register_device", {
     device_id: deviceId,
     name,
     role,
   });
 
-  if (result.error || !result.device_token) return false;
-
-  const stored = await callPlugin("storeDeviceToken", {
-    token: result.device_token,
-  });
-  if (stored.error === "plugin_not_available") {
-    sessionStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
-  } else if (stored.stored !== true) {
-    return false;
+  if (result.error) {
+    return { success: false, error: result.error, httpStatus: result.httpStatus };
+  }
+  if (!result.device_token || result.success !== true) {
+    return { success: false, error: "registration_response_incomplete" };
   }
 
-  return result.success === true;
+  try {
+    const stored = await callPlugin("storeDeviceToken", { token: result.device_token });
+    if (stored.error === "plugin_not_available") {
+      sessionStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
+    } else if (stored.stored !== true) {
+      return { success: false, error: stored.error ?? "token_storage_failed" };
+    }
+  } catch {
+    return { success: false, error: "token_storage_failed" };
+  }
+
+  return { success: true };
 }
 
 async function getControllerCredentials(): Promise<{
