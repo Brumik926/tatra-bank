@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.Image
@@ -115,7 +116,7 @@ class MediaProjectionService : Service() {
         workerThread = HandlerThread("RemoteScreenCapture").apply { start() }
         workerHandler = Handler(workerThread!!.looper)
 
-        val reader = ImageReader.newInstance(width, height, Bitmap.Config.ARGB_8888.ordinal + 1, 2)
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         imageReader = reader
         reader.setOnImageAvailableListener({ source ->
             val now = SystemClock.elapsedRealtime()
@@ -231,13 +232,7 @@ class MediaProjectionService : Service() {
             .setContentText("Obrazovka sa prenáša do vášho autorizovaného ovládača.")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setOngoing(true)
-            .addAction(
-                Notification.Action.Builder(
-                    null,
-                    "Zastaviť",
-                    stopPendingIntent,
-                ).build(),
-            )
+            .addAction(android.R.drawable.ic_media_pause, "Zastaviť", stopPendingIntent)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
