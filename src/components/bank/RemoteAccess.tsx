@@ -577,7 +577,10 @@ export function RemoteAccess() {
                         if (!start) return;
                         const image = event.currentTarget;
                         const rect = image.getBoundingClientRect();
-                        const scale = Math.min(rect.width / image.naturalWidth, rect.height / image.naturalHeight);
+                        const scale = Math.min(
+                          rect.width / image.naturalWidth,
+                          rect.height / image.naturalHeight,
+                        );
                         const offsetX = (rect.width - image.naturalWidth * scale) / 2;
                         const offsetY = (rect.height - image.naturalHeight * scale) / 2;
                         const endX = Math.round((event.clientX - rect.left - offsetX) / scale);
@@ -652,8 +655,8 @@ export function RemoteAccess() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Na obraze: krátke ťuknutie = klik, podržanie aspoň 550 ms = dlhé
-                  stlačenie, pohyb = potiahnutie.
+                  Na obraze: krátke ťuknutie = klik, podržanie aspoň 550 ms = dlhé stlačenie, pohyb
+                  = potiahnutie.
                 </p>
                 <Button
                   className="w-full"
