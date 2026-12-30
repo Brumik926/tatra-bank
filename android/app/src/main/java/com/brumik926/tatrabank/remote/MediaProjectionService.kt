@@ -29,7 +29,6 @@ import android.view.WindowManager
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 
 /**
  * Snímanie obrazovky je možné iba po výslovnom systémovom súhlase Androidu.
@@ -43,7 +42,7 @@ class MediaProjectionService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "com.brumik926.tatrabank.screen_share"
         private const val NOTIFICATION_ID = 2
-        private const val MAX_FRAME_INTERVAL_MS = 1200L
+        private const val MAX_FRAME_INTERVAL_MS = 500L
     }
 
     private var projection: MediaProjection? = null
@@ -67,6 +66,7 @@ class MediaProjectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (projection != null) return START_NOT_STICKY
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
             ?: Activity.RESULT_CANCELED
@@ -195,12 +195,17 @@ class MediaProjectionService : Service() {
             image.width,
             image.height,
         )
-        paddedBitmap.recycle()
+        if (croppedBitmap !== paddedBitmap) paddedBitmap.recycle()
 
         val output = ByteArrayOutputStream()
-        croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 35, output)
-        croppedBitmap.recycle()
-        return output.toByteArray()
+        try {
+            if (!croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 35, output)) {
+                throw IllegalStateException("Unable to encode screen frame as JPEG")
+            }
+            return output.toByteArray()
+        } finally {
+            croppedBitmap.recycle()
+        }
     }
 
     private fun createNotificationChannel() {

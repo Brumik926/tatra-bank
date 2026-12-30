@@ -59,6 +59,12 @@ export function RemoteAccess() {
   const [events, setEvents] = useState<RemoteEvent[]>([]);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameTimestamp, setFrameTimestamp] = useState<string | null>(null);
+  const [frameCheckTime, setFrameCheckTime] = useState(() => Date.now());
+
+  const frameIsLive =
+    frameTimestamp !== null &&
+    Number.isFinite(Date.parse(frameTimestamp)) &&
+    frameCheckTime - Date.parse(frameTimestamp) <= 5000;
 
   const loadState = useCallback(async () => {
     const currentState = await getRemoteAccessState();
@@ -101,18 +107,29 @@ export function RemoteAccess() {
     if (role !== "controller" || !targetDeviceId) return;
 
     let active = true;
+    let requestInFlight = false;
+    const freshnessTimer = window.setInterval(() => setFrameCheckTime(Date.now()), 1000);
     const pollFrame = async () => {
-      const frame = await getLatestFrame(targetDeviceId);
-      if (!active) return;
-      setFrameUrl(frame.url);
-      setFrameTimestamp(frame.capturedAt);
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const frame = await getLatestFrame(targetDeviceId);
+        if (!active) return;
+        setFrameUrl(frame.url);
+        setFrameTimestamp(frame.capturedAt);
+      } catch {
+        if (active) setFrameUrl(null);
+      } finally {
+        requestInFlight = false;
+      }
     };
 
     void pollFrame();
-    const timer = window.setInterval(() => void pollFrame(), 2000);
+    const timer = window.setInterval(() => void pollFrame(), 750);
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.clearInterval(freshnessTimer);
     };
   }, [targetDeviceId, role]);
 
@@ -167,6 +184,12 @@ export function RemoteAccess() {
   const handleStartProjection = async () => {
     setLoading(true);
     try {
+      const registered = await registerDevice("target", "Môj cieľ");
+      if (!registered) {
+        setMessage("Pred zdieľaním obrazovky sa prihláste a zaregistrujte toto zariadenie.");
+        return;
+      }
+
       const started = await startMediaProjection();
       setMessage(
         started
@@ -273,7 +296,8 @@ export function RemoteAccess() {
           <CardHeader>
             <CardTitle>Cieľové zariadenie</CardTitle>
             <CardDescription>
-              Zaregistrujte telefón a povoľte službu prístupnosti v Androide.
+              Zaregistrujte telefón. Zdieľanie obrazovky vyžaduje samostatný súhlas Androidu;
+              vzdialené dotyky navyše vyžadujú službu prístupnosti.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -303,7 +327,7 @@ export function RemoteAccess() {
                   variant="outline"
                   size="sm"
                   onClick={() => void handleStartProjection()}
-                  disabled={!state.enabled || loading}
+                  disabled={loading}
                 >
                   Spustiť snímanie
                 </Button>
@@ -414,7 +438,15 @@ export function RemoteAccess() {
             {targetDeviceId && (
               <div className="space-y-2">
                 <div className="space-y-2">
-                  <p className="text-sm font-semibold">Obrazovka cieľového zariadenia</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">Obrazovka cieľového zariadenia</p>
+                    <span
+                      className={`text-xs font-medium ${frameIsLive ? "text-green-600" : "text-muted-foreground"}`}
+                      aria-live="polite"
+                    >
+                      {frameIsLive ? "Živý prenos" : "Čaká sa na obraz"}
+                    </span>
+                  </div>
                   {frameUrl ? (
                     <img
                       src={frameUrl}

@@ -258,9 +258,16 @@ export async function getLatestFrame(targetDeviceId: string): Promise<{
     },
     { "x-controller-token": controller.token },
   );
+  const capturedAt = result.captured_at ?? null;
+  const frameUrl = result.frame_url ?? null;
+  const cacheBustedUrl =
+    frameUrl && capturedAt
+      ? `${frameUrl}${frameUrl.includes("?") ? "&" : "?"}frame=${encodeURIComponent(capturedAt)}`
+      : frameUrl;
+
   return {
-    url: result.frame_url ?? null,
-    capturedAt: result.captured_at ?? null,
+    url: cacheBustedUrl,
+    capturedAt,
   };
 }
 
