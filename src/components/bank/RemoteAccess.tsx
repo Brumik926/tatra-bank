@@ -119,15 +119,21 @@ export function RemoteAccess() {
       setRegisteredDevices(registeredResult.devices);
       if (registeredResult.error) {
         const labels: Record<string, string> = {
-          controller_credentials_missing: "V tomto telefóne chýba token ovládača. Skontrolujte registráciu ovládača.",
+          controller_credentials_missing:
+            "V tomto telefóne chýba token ovládača. Skontrolujte registráciu ovládača.",
           controller_unauthorized: "Server odmietol token ovládača (HTTP 401).",
           user_unauthorized: "Prihlásenie k účtu už nie je platné (HTTP 401).",
           remote_backend_unavailable: "Server vzdialeného prístupu nie je dostupný.",
           device_list_failed: "Server nedokázal načítať zoznam zariadení.",
         };
-        setDeviceListError(labels[registeredResult.error] ?? `Chyba načítania: ${registeredResult.error}${registeredResult.httpStatus ? ` (HTTP ${registeredResult.httpStatus})` : ""}`);
+        setDeviceListError(
+          labels[registeredResult.error] ??
+            `Chyba načítania: ${registeredResult.error}${registeredResult.httpStatus ? ` (HTTP ${registeredResult.httpStatus})` : ""}`,
+        );
       } else if (registeredResult.devices.length === 0) {
-        setDeviceListError("Server odpovedal úspešne, ale pre tento účet nevrátil žiadne zariadenia.");
+        setDeviceListError(
+          "Server odpovedal úspešne, ale pre tento účet nevrátil žiadne zariadenia.",
+        );
       }
     } catch (error) {
       console.error("[RemoteAccess] Obnovenie zariadení zlyhalo.", error);
