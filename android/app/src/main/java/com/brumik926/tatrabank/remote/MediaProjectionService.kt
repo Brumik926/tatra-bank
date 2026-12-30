@@ -42,7 +42,7 @@ class MediaProjectionService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "com.brumik926.tatrabank.screen_share"
         private const val NOTIFICATION_ID = 2
-        private const val MAX_FRAME_INTERVAL_MS = 500L
+        private const val MAX_FRAME_INTERVAL_MS = 400L
     }
 
     private var projection: MediaProjection? = null
