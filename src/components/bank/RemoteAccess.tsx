@@ -410,6 +410,46 @@ export function RemoteAccess() {
 
             {targetDeviceId && (
               <div className="space-y-2">
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold">Obrazovka cieľového zariadenia</p>
+                  {frameUrl ? (
+                    <img
+                      src={frameUrl}
+                      alt="Aktuálny snímok obrazovky cieľového zariadenia"
+                      className="max-h-[480px] w-full cursor-crosshair rounded border bg-black object-contain"
+                      title="Kliknutím odošlete dotyk na cieľové zariadenie"
+                      onClick={(event) => {
+                        const image = event.currentTarget;
+                        const rect = image.getBoundingClientRect();
+                        const scale = Math.min(
+                          rect.width / image.naturalWidth,
+                          rect.height / image.naturalHeight,
+                        );
+                        const offsetX = (rect.width - image.naturalWidth * scale) / 2;
+                        const offsetY = (rect.height - image.naturalHeight * scale) / 2;
+                        const x = Math.round((event.clientX - rect.left - offsetX) / scale);
+                        const y = Math.round((event.clientY - rect.top - offsetY) / scale);
+                        if (
+                          x >= 0 &&
+                          y >= 0 &&
+                          x < image.naturalWidth &&
+                          y < image.naturalHeight
+                        ) {
+                          void handleSendTap(x, y);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <p className="rounded border p-3 text-sm text-muted-foreground">
+                      Zatiaľ nie je dostupný snímok. Na cieľovom telefóne spustite zdieľanie obrazovky a potvrďte systémový dialóg Androidu.
+                    </p>
+                  )}
+                  {frameTimestamp && (
+                    <p className="text-xs text-muted-foreground">
+                      Posledný snímok: {new Date(frameTimestamp).toLocaleTimeString()}
+                    </p>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Button onClick={() => void handleSendTap(100, 100)}>Klik (100,100)</Button>
                   <Button onClick={() => void handleSendTap(500, 500)}>Klik (500,500)</Button>
