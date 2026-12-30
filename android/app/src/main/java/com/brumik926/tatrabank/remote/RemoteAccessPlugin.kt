@@ -46,6 +46,7 @@ class RemoteAccessPlugin : Plugin() {
 
         try {
             DeviceTokenStore.save(context, token)
+            RemoteAccessService.onDeviceTokenUpdated()
             call.resolve(JSObject().apply {
                 put("stored", true)
             })
