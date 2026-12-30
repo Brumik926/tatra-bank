@@ -295,7 +295,6 @@ export function subscribeToEvents(
       const oldest = seenEventKeys.values().next().value;
       if (oldest) seenEventKeys.delete(oldest);
     }
-    }
   };
 
   void poll();
