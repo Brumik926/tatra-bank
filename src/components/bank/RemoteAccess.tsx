@@ -93,11 +93,10 @@ export function RemoteAccess() {
   }, [targetDeviceId, role]);
 
   useEffect(() => {
-    if (role !== "controller" || !targetDeviceId) {
-      setFrameUrl(null);
-      setFrameTimestamp(null);
-      return;
-    }
+    setFrameUrl(null);
+    setFrameTimestamp(null);
+    setEvents([]);
+    if (role !== "controller" || !targetDeviceId) return;
 
     let active = true;
     const pollFrame = async () => {
