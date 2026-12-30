@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Cpu, MousePointer2, ShieldAlert } from "lucide-react";
+import { Cpu, MousePointer2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,7 @@ import {
   getRemoteAccessState,
   isAccessibilityEnabled,
   listRegisteredDevices,
+  listRegisteredDevicesResult,
   listTargetDevices,
   openAccessibilitySettings,
   registerDevice,
@@ -83,6 +84,8 @@ export function RemoteAccess() {
   const [registeredDevices, setRegisteredDevices] = useState<
     { device_id: string; name: string; role: Role; last_seen?: string | null }[]
   >([]);
+  const [deviceListError, setDeviceListError] = useState("");
+  const [refreshingDevices, setRefreshingDevices] = useState(false);
   const [events, setEvents] = useState<RemoteEvent[]>([]);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameTimestamp, setFrameTimestamp] = useState<string | null>(null);
@@ -104,21 +107,40 @@ export function RemoteAccess() {
     return () => window.clearInterval(timer);
   }, [loadState]);
 
+  const refreshDevices = useCallback(async () => {
+    setRefreshingDevices(true);
+    setDeviceListError("");
+    try {
+      const [registeredResult, targets] = await Promise.all([
+        listRegisteredDevicesResult(),
+        listTargetDevices(),
+      ]);
+      setTargetDevices(targets);
+      setRegisteredDevices(registeredResult.devices);
+      if (registeredResult.error) {
+        const labels: Record<string, string> = {
+          controller_credentials_missing: "V tomto telefóne chýba token ovládača. Skontrolujte registráciu ovládača.",
+          controller_unauthorized: "Server odmietol token ovládača (HTTP 401).",
+          user_unauthorized: "Prihlásenie k účtu už nie je platné (HTTP 401).",
+          remote_backend_unavailable: "Server vzdialeného prístupu nie je dostupný.",
+          device_list_failed: "Server nedokázal načítať zoznam zariadení.",
+        };
+        setDeviceListError(labels[registeredResult.error] ?? `Chyba načítania: ${registeredResult.error}${registeredResult.httpStatus ? ` (HTTP ${registeredResult.httpStatus})` : ""}`);
+      } else if (registeredResult.devices.length === 0) {
+        setDeviceListError("Server odpovedal úspešne, ale pre tento účet nevrátil žiadne zariadenia.");
+      }
+    } catch (error) {
+      console.error("[RemoteAccess] Obnovenie zariadení zlyhalo.", error);
+      setDeviceListError("Nepodarilo sa obnoviť zoznam zariadení.");
+    } finally {
+      setRefreshingDevices(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (role !== "controller") return;
-    let active = true;
-    void Promise.all([listTargetDevices(), listRegisteredDevices()]).then(
-      ([targets, registered]) => {
-        if (active) {
-          setTargetDevices(targets);
-          setRegisteredDevices(registered);
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [role]);
+    void refreshDevices();
+  }, [role, refreshDevices]);
 
   useEffect(() => {
     if (role !== "controller" || !targetDeviceId) return;
@@ -412,6 +434,20 @@ export function RemoteAccess() {
             >
               Zaregistrovať ovládač
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refreshDevices()}
+              disabled={refreshingDevices || loading}
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${refreshingDevices ? "animate-spin" : ""}`} />
+              {refreshingDevices ? "Obnovujem..." : "Obnoviť zariadenia"}
+            </Button>
+            {deviceListError && (
+              <Alert variant="destructive">
+                <AlertDescription>{deviceListError}</AlertDescription>
+              </Alert>
+            )}
             <Select value={targetDeviceId} onValueChange={setTargetDeviceId}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Vyberte cieľové zariadenie" />
