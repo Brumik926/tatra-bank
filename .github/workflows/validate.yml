@@ -66,6 +66,8 @@ jobs:
         run: npm ci
       - name: Build web assets for Capacitor
         run: npm run build
+      - name: Prepare Capacitor SPA entry point
+        run: npm run capacitor:prepare
       - name: Generate Capacitor Android project files
         run: npx cap sync android
       - name: Set up Java
