@@ -18,6 +18,7 @@ import {
   listTargetDevices,
   openAccessibilitySettings,
   registerDevice,
+  revokeDevice,
   sendCommand,
   startMediaProjection,
   subscribeToEvents,
@@ -131,6 +132,27 @@ export function RemoteAccess() {
     } catch (error) {
       console.error(error);
       setMessage("Chyba pri otváraní systémového súhlasu.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRevokeDevice = async () => {
+    if (!targetDeviceId) return;
+    setLoading(true);
+    try {
+      const revoked = await revokeDevice(targetDeviceId);
+      if (revoked) {
+        setTargetDeviceId("");
+        setEvents([]);
+        setTargetDevices(await listTargetDevices());
+        setMessage("Autorizácia vybraného zariadenia bola zrušená.");
+      } else {
+        setMessage("Autorizáciu zariadenia sa nepodarilo zrušiť.");
+      }
+    } catch (error) {
+      console.error(error);
+      setMessage("Zrušenie autorizácie zlyhalo.");
     } finally {
       setLoading(false);
     }
@@ -286,6 +308,16 @@ export function RemoteAccess() {
                 ))}
               </SelectContent>
             </Select>
+
+            {targetDeviceId && (
+              <Button
+                variant="destructive"
+                onClick={() => void handleRevokeDevice()}
+                disabled={loading}
+              >
+                Zrušiť autorizáciu zariadenia
+              </Button>
+            )}
 
             {!targetDeviceId && (
               <Alert>
