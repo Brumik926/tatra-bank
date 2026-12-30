@@ -323,6 +323,21 @@ object RemoteEventSender {
         }
     }
 
+    fun clearFrame(context: Context, deviceId: String) {
+        thread(isDaemon = true) {
+            try {
+                post(
+                    context.applicationContext,
+                    JSONObject()
+                        .put("operation", "clear_frame")
+                        .put("device_id", deviceId),
+                )
+            } catch (error: Exception) {
+                android.util.Log.w("RemoteAccess", "Posledný snímok sa nepodarilo odstrániť", error)
+            }
+        }
+    }
+
     fun markCommandDone(context: Context, deviceId: String, commandId: String) {
         thread(isDaemon = true) {
             try {
