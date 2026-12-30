@@ -82,6 +82,11 @@ class RemoteAccessPlugin : Plugin() {
 
     @PluginMethod
     fun startMediaProjection(call: PluginCall) {
+        if (!RemoteAccessService.isServiceEnabled(context)) {
+            call.reject("Enable the remote accessibility service before screen sharing")
+            return
+        }
+
         val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(
             call,
