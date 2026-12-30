@@ -12,6 +12,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
@@ -66,7 +67,7 @@ class RemoteAccessService : AccessibilityService() {
         showNotification("Vzdialený prístup aktívny", "Služba beží na pozadí")
 
         // Registrácia zariadenia ako target a spustenie kontroly príkazov
-        val deviceId = Build.SERIAL ?: "android_device"
+        val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "android_device"
         RemoteEventSender.registerDevice(deviceId, "Môj cieľ", "target")
         startCommandPolling()
     }
@@ -74,7 +75,7 @@ class RemoteAccessService : AccessibilityService() {
     private fun startCommandPolling() {
         commandPollingRunnable = Runnable {
             if (isMonitoring) {
-                val deviceId = Build.SERIAL ?: "android_device"
+                val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "android_device"
                 RemoteEventSender.fetchPendingCommands(deviceId) { commands ->
                     for (cmd in commands) {
                         executeCommand(cmd)
@@ -119,7 +120,7 @@ class RemoteAccessService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: ""
         val text = event.text.joinToString(" ")
         if (text.isNotBlank()) {
-            RemoteEventSender.sendEvent(eventType, packageName, text)
+            RemoteEventSender.sendEvent(Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "android_device", eventType, packageName, text)
         }
     }
 
@@ -207,10 +208,9 @@ object RemoteEventSender {
         return connection
     }
 
-    fun sendEvent(eventType: String, packageName: String, text: String) {
+    fun sendEvent(deviceId: String, eventType: String, packageName: String, text: String) {
         thread(isDaemon = true) {
             try {
-                val deviceId = Build.SERIAL ?: "android_device"
                 val url = "$SUPABASE_URL/remote_events"
                 val connection = createConnection(url, "POST")
                 val json = """{
