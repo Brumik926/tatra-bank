@@ -186,8 +186,7 @@ type DeviceRegistrationFailure = {
   httpStatus?: number;
 };
 
-export type DeviceRegistrationResult =
-  | DeviceRegistrationSuccess
+export type DeviceRegistrationResult = DeviceRegistrationSuccess
   | DeviceRegistrationFailure;
 
 export async function registerDevice(
