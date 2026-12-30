@@ -6,8 +6,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 
-const REMOTE_FUNCTION_URL =
-  "https://genwsbfrevwvterarikc.supabase.co/functions/v1/remote-access";
+const REMOTE_FUNCTION_URL = "https://genwsbfrevwvterarikc.supabase.co/functions/v1/remote-access";
 const REMOTE_PUBLISHABLE_KEY = "sb_publishable_vbF3pUrPKh8t6NEW8STZWQ_XTinrPd7";
 
 interface RemoteEvent {
@@ -46,10 +45,7 @@ interface NativePluginResult {
   deviceToken?: string;
 }
 
-type NativeRemotePlugin = Record<
-  string,
-  (args: Record<string, unknown>) => Promise<unknown>
->;
+type NativeRemotePlugin = Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
 
 export interface RemoteAccessState {
   enabled: boolean;
@@ -71,9 +67,7 @@ async function callPlugin(
 
   const callback = plugin?.[method];
   if (typeof callback !== "function") {
-    console.warn(
-      "[RemoteAccess] Natívny doplnok RemoteAccess nie je dostupný.",
-    );
+    console.warn("[RemoteAccess] Natívny doplnok RemoteAccess nie je dostupný.");
     return { error: "plugin_not_available" };
   }
 
@@ -91,8 +85,7 @@ async function callRemote(
       error: sessionError,
     } = await supabase.auth.getSession();
 
-    const legacyApiKey =
-      import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+    const legacyApiKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
       import.meta.env["VITE_SUPABASE_ANON_KEY"];
 
     if (sessionError || !session?.access_token || !legacyApiKey) {
@@ -161,9 +154,7 @@ function getBrowserDeviceId(): string {
 async function getTargetDeviceId(): Promise<string> {
   const result = await callPlugin("getDeviceId");
   const nativeId = result.deviceId;
-  return typeof nativeId === "string" && nativeId.length > 0
-    ? nativeId
-    : getBrowserDeviceId();
+  return typeof nativeId === "string" && nativeId.length > 0 ? nativeId : getBrowserDeviceId();
 }
 
 /** Zaregistruje zariadenie v oddelenom vzdialenom backende. */
@@ -171,8 +162,7 @@ export async function registerDevice(
   role: "target" | "controller",
   name: string,
 ): Promise<boolean> {
-  const deviceId =
-    role === "target" ? await getTargetDeviceId() : getBrowserDeviceId();
+  const deviceId = role === "target" ? await getTargetDeviceId() : getBrowserDeviceId();
   const result = await callRemote("register_device", {
     device_id: deviceId,
     name,
@@ -241,8 +231,12 @@ export async function listRegisteredDevices(): Promise<
     { "x-controller-token": controller.token },
   );
   return (result.devices ?? []).filter(
-    (device): device is { device_id: string; name: string; role: "target" | "controller"; last_seen?: string | null } =>
-      device.role === "target" || device.role === "controller",
+    (device): device is {
+      device_id: string;
+      name: string;
+      role: "target" | "controller";
+      last_seen?: string | null;
+    } => device.role === "target" || device.role === "controller",
   );
 }
 
@@ -306,9 +300,7 @@ export function subscribeToEvents(
 }
 
 /** Vráti zoznam cieľových zariadení prihláseného používateľa. */
-export async function listTargetDevices(): Promise<
-  { device_id: string; name: string }[]
-> {
+export async function listTargetDevices(): Promise<{ device_id: string; name: string }[]> {
   const controller = await getControllerCredentials();
   if (!controller) return [];
   const result = await callRemote(
