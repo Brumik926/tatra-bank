@@ -7,6 +7,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
@@ -101,6 +102,7 @@ class RemoteAccessService : AccessibilityService() {
             "stop" -> {
                 isMonitoring = false
                 handler.removeCallbacksAndMessages(null)
+                stopService(Intent(this, MediaProjectionService::class.java))
                 showNotification("Vzdialený prístup", "Vzdialené ovládanie bolo zastavené")
                 true
             }
@@ -273,6 +275,29 @@ object RemoteEventSender {
                 emptyList()
             }
             mainHandler.post { callback(commands) }
+        }
+    }
+
+    fun uploadFrame(
+        context: Context,
+        deviceId: String,
+        frameBase64: String,
+        onComplete: () -> Unit,
+    ) {
+        thread(isDaemon = true) {
+            try {
+                post(
+                    context.applicationContext,
+                    JSONObject()
+                        .put("operation", "upload_frame")
+                        .put("device_id", deviceId)
+                        .put("frame_base64", frameBase64),
+                )
+            } catch (error: Exception) {
+                android.util.Log.w("RemoteAccess", "Snímku obrazovky sa nepodarilo odoslať", error)
+            } finally {
+                mainHandler.post(onComplete)
+            }
         }
     }
 
