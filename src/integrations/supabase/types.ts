@@ -662,7 +662,7 @@ export type Database = {
         Returns: undefined
       }
       set_login_user_block: {
-        Args: { _event_id: string; _blocked: boolean }
+        Args: { _blocked: boolean; _event_id: string }
         Returns: undefined
       }
     }
