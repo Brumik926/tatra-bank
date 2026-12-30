@@ -178,11 +178,17 @@ async function getTargetDeviceId(): Promise<string> {
 }
 
 /** Zaregistruje zariadenie v oddelenom vzdialenom backende. */
-export type DeviceRegistrationResult = { success: true } | {
+type DeviceRegistrationSuccess = { success: true };
+
+type DeviceRegistrationFailure = {
   success: false;
   error: string;
   httpStatus?: number;
 };
+
+export type DeviceRegistrationResult =
+  | DeviceRegistrationSuccess
+  | DeviceRegistrationFailure;
 
 export async function registerDevice(
   role: "target" | "controller",
