@@ -77,13 +77,6 @@ function MenuPage() {
         <NavRow icon={<Settings className={ic} strokeWidth={1.4} />} label="Nastavenia" to="/nastavenia" className="border-b border-border" />
         <NavRow icon={<LogOut className={ic} strokeWidth={1.4} />} label="Odhlásiť sa" onClick={signOut} />
       </nav>
-      <section className="px-5 pb-8 pt-4">
-        <div className="mb-3 flex items-center gap-2 text-base font-semibold">
-          <ShieldAlert className="h-5 w-5 text-primary" />
-          Vzdialený prístup
-        </div>
-        <RemoteAccess />
-      </section>
     </div>
   );
 }
