@@ -241,8 +241,15 @@ async function getControllerCredentials(): Promise<{
 /** Odosiela príkaz vlastnému cieľovému zariadeniu. */
 export async function sendCommand(
   targetDeviceId: string,
-  commandType: "tap" | "text" | "stop",
-  options?: { x?: number; y?: number; text?: string },
+  commandType: "tap" | "long_press" | "swipe" | "text" | "back" | "home" | "stop",
+  options?: {
+    x?: number;
+    y?: number;
+    end_x?: number;
+    end_y?: number;
+    duration_ms?: number;
+    text?: string;
+  },
 ): Promise<boolean> {
   const controller = await getControllerCredentials();
   if (!controller) return false;
