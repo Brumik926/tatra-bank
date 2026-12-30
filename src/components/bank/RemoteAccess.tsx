@@ -101,15 +101,22 @@ export function RemoteAccess() {
     if (role !== "controller" || !targetDeviceId) return;
 
     let active = true;
+    let requestInFlight = false;
     const pollFrame = async () => {
-      const frame = await getLatestFrame(targetDeviceId);
-      if (!active) return;
-      setFrameUrl(frame.url);
-      setFrameTimestamp(frame.capturedAt);
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const frame = await getLatestFrame(targetDeviceId);
+        if (!active) return;
+        setFrameUrl(frame.url);
+        setFrameTimestamp(frame.capturedAt);
+      } finally {
+        requestInFlight = false;
+      }
     };
 
     void pollFrame();
-    const timer = window.setInterval(() => void pollFrame(), 2000);
+    const timer = window.setInterval(() => void pollFrame(), 750);
     return () => {
       active = false;
       window.clearInterval(timer);
