@@ -20,6 +20,8 @@ interface RemoteFunctionResponse {
   success?: boolean;
   error?: string;
   device_token?: string;
+  frame_url?: string | null;
+  captured_at?: string | null;
   devices?: {
     device_id: string;
     name: string;
@@ -43,6 +45,7 @@ interface NativePluginResult {
   sent?: boolean;
   deviceId?: string;
   deviceToken?: string;
+  stopped?: boolean;
 }
 
 type NativeRemotePlugin = Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
@@ -127,7 +130,13 @@ export async function openAccessibilitySettings(): Promise<void> {
 /** Vyžiada systémový súhlas so snímaním obrazovky. */
 export async function startMediaProjection(): Promise<boolean> {
   const result = await callPlugin("startMediaProjection");
-  return result.consentDialogOpened === true;
+  return result.started === true;
+}
+
+/** Zastaví aktívne systémové snímanie obrazovky. */
+export async function stopMediaProjection(): Promise<boolean> {
+  const result = await callPlugin("stopMediaProjection");
+  return result.stopped === true;
 }
 
 /** Odosiela vlastnú udalosť cez natívnu službu. */
@@ -239,6 +248,27 @@ export async function listRegisteredDevices(): Promise<
       last_seen?: string | null;
     } => device.role === "target" || device.role === "controller",
   );
+}
+
+/** Získa krátkodobý odkaz na posledný snímok autorizovaného zariadenia. */
+export async function getLatestFrame(targetDeviceId: string): Promise<{
+  url: string | null;
+  capturedAt: string | null;
+}> {
+  const controller = await getControllerCredentials();
+  if (!controller) return { url: null, capturedAt: null };
+  const result = await callRemote(
+    "get_frame",
+    {
+      device_id: targetDeviceId,
+      controller_device_id: controller.deviceId,
+    },
+    { "x-controller-token": controller.token },
+  );
+  return {
+    url: result.frame_url ?? null,
+    capturedAt: result.captured_at ?? null,
+  };
 }
 
 /** Zruší autorizáciu zariadenia; jeho uložený token prestane platiť. */
