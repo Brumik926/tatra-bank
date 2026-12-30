@@ -135,6 +135,7 @@ class RemoteAccessService : AccessibilityService() {
     override fun onDestroy() {
         isMonitoring = false
         handler.removeCallbacksAndMessages(null)
+        notificationManager.cancel(1)
         super.onDestroy()
     }
 
@@ -187,9 +188,7 @@ class RemoteAccessService : AccessibilityService() {
             .setContentText(content)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForeground(1, builder.build())
-        }
+        notificationManager.notify(1, builder.build())
     }
 }
 
