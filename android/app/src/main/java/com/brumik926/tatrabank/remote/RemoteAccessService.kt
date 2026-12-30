@@ -296,7 +296,7 @@ object RemoteEventSender {
             } catch (error: Exception) {
                 android.util.Log.w("RemoteAccess", "Snímku obrazovky sa nepodarilo odoslať", error)
             } finally {
-                mainHandler.post(onComplete)
+                mainHandler.post { onComplete() }
             }
         }
     }
