@@ -49,6 +49,8 @@ class RemoteAccessService : AccessibilityService() {
             }
         }
 
+        fun isMonitoring(): Boolean = activeInstance?.isMonitoring == true
+
         fun isServiceEnabled(context: Context): Boolean {
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
                 ?: return false
