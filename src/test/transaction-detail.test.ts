@@ -1,8 +1,20 @@
+// @vitest-environment node
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Account, Transaction } from "@/services/bank";
 import { isTransactionDetailPath, paymentRequestText, transactionActions, transactionPdfData } from "@/lib/transaction-detail";
 import { buildPaymentPdf } from "@/lib/export-pdf";
+
+beforeAll(() => {
+  class TestImage {
+    naturalWidth = 640;
+    naturalHeight = 160;
+    src = "";
+
+    async decode() {}
+  }
+  vi.stubGlobal("Image", TestImage);
+});
 
 const tx: Transaction = {
   id: "11111111-1111-4111-8111-111111111111", user_id: "test", account_id: "account",
