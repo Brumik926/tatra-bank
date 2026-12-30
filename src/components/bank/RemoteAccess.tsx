@@ -296,7 +296,8 @@ export function RemoteAccess() {
           <CardHeader>
             <CardTitle>Cieľové zariadenie</CardTitle>
             <CardDescription>
-              Zaregistrujte telefón. Zdieľanie obrazovky vyžaduje samostatný súhlas Androidu; vzdialené dotyky navyše vyžadujú službu prístupnosti.
+              Zaregistrujte telefón. Zdieľanie obrazovky vyžaduje samostatný súhlas Androidu;
+              vzdialené dotyky navyše vyžadujú službu prístupnosti.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
