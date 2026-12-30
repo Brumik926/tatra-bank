@@ -34,6 +34,8 @@ interface NativePluginResult {
   error?: string;
   enabled?: boolean;
   started?: boolean;
+  consentDialogOpened?: boolean;
+  stored?: boolean;
   sent?: boolean;
   deviceId?: string;
 }
