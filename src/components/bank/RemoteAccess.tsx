@@ -185,9 +185,9 @@ export function RemoteAccess() {
     setLoading(true);
     try {
       const stopped = await stopMediaProjection();
-      setMessage(stopped
-        ? "Snímanie obrazovky bolo zastavené."
-        : "Snímanie obrazovky nebolo aktívne.");
+      setMessage(
+        stopped ? "Snímanie obrazovky bolo zastavené." : "Snímanie obrazovky nebolo aktívne.",
+      );
     } catch (error) {
       console.error(error);
       setMessage("Snímanie obrazovky sa nepodarilo zastaviť.");
