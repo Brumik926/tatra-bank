@@ -109,8 +109,8 @@ class MediaProjectionService : Service() {
             .defaultDisplay
             .getRealMetrics(metrics)
 
-        val width = metrics.widthPixels.coerceAtMost(900)
-        val height = (metrics.heightPixels * (width.toFloat() / metrics.widthPixels)).toInt()
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
         val densityDpi = metrics.densityDpi
 
         workerThread = HandlerThread("RemoteScreenCapture").apply { start() }
@@ -198,7 +198,7 @@ class MediaProjectionService : Service() {
         paddedBitmap.recycle()
 
         val output = ByteArrayOutputStream()
-        croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 45, output)
+        croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 35, output)
         croppedBitmap.recycle()
         return output.toByteArray()
     }
