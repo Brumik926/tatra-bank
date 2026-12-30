@@ -223,7 +223,6 @@ object RemoteEventSender {
                 output.write(json.toByteArray(StandardCharsets.UTF_8))
                 output.flush()
                 output.close()
-                connection.responseCode
                 connection.disconnect()
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -275,7 +274,7 @@ object RemoteEventSender {
             try {
                 val url = "$SUPABASE_URL/remote_commands?id=eq.$commandId"
                 val connection = createConnection(url, "PATCH")
-                val json = """{"status":"done"}""".trimIndent()
+                val json = """{"status":"done","executed_at":"${java.time.Instant.now()}"}""".trimIndent()
                 val output = connection.outputStream
                 output.write(json.toByteArray(StandardCharsets.UTF_8))
                 output.flush()
