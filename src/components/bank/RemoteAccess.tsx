@@ -324,10 +324,15 @@ export function RemoteAccess() {
             <div className="space-y-2 border-t pt-3">
               <p className="text-sm font-semibold">Autorizované zariadenia</p>
               {registeredDevices.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Zatiaľ nie sú zaregistrované žiadne zariadenia.</p>
+                <p className="text-xs text-muted-foreground">
+                  Zatiaľ nie sú zaregistrované žiadne zariadenia.
+                </p>
               ) : (
                 registeredDevices.map((device) => (
-                  <div key={device.device_id} className="flex items-center justify-between gap-2 rounded border p-2">
+                  <div
+                    key={device.device_id}
+                    className="flex items-center justify-between gap-2 rounded border p-2"
+                  >
                     <div className="min-w-0">
                       <p className="truncate text-sm">{device.name}</p>
                       <p className="text-xs text-muted-foreground">
