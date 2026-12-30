@@ -21,11 +21,12 @@ import { Route as AuthenticatedMenuRouteImport } from './routes/_authenticated/m
 import { Route as AuthenticatedNastaveniaRouteImport } from './routes/_authenticated/nastavenia'
 import { Route as AuthenticatedNotifikacieRouteImport } from './routes/_authenticated/notifikacie'
 import { Route as AuthenticatedPlatbaRouteImport } from './routes/_authenticated/platba'
-import { Route as AuthenticatedPresunRouteImport } from './routes/_authenticated/presun'
 import { Route as AuthenticatedPohybyRouteImport } from './routes/_authenticated/pohyby'
 import { Route as AuthenticatedPonukyRouteImport } from './routes/_authenticated/ponuky'
+import { Route as AuthenticatedPresunRouteImport } from './routes/_authenticated/presun'
 import { Route as AuthenticatedPrijemcoviaRouteImport } from './routes/_authenticated/prijemcovia'
 import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
+import { Route as AuthenticatedProtokolPristupovRouteImport } from './routes/_authenticated/protokol-pristupov'
 import { Route as AuthenticatedSablonyRouteImport } from './routes/_authenticated/sablony'
 import { Route as AuthenticatedTrvalePrikazyRouteImport } from './routes/_authenticated/trvale-prikazy'
 import { Route as AuthenticatedKartyIndexRouteImport } from './routes/_authenticated/karty.index'
@@ -93,11 +94,6 @@ const AuthenticatedPlatbaRoute = AuthenticatedPlatbaRouteImport.update({
   path: '/platba',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedPresunRoute = AuthenticatedPresunRouteImport.update({
-  id: '/presun',
-  path: '/presun',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedPohybyRoute = AuthenticatedPohybyRouteImport.update({
   id: '/pohyby',
   path: '/pohyby',
@@ -106,6 +102,11 @@ const AuthenticatedPohybyRoute = AuthenticatedPohybyRouteImport.update({
 const AuthenticatedPonukyRoute = AuthenticatedPonukyRouteImport.update({
   id: '/ponuky',
   path: '/ponuky',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPresunRoute = AuthenticatedPresunRouteImport.update({
+  id: '/presun',
+  path: '/presun',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPrijemcoviaRoute =
@@ -119,6 +120,12 @@ const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
   path: '/profil',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProtokolPristupovRoute =
+  AuthenticatedProtokolPristupovRouteImport.update({
+    id: '/protokol-pristupov',
+    path: '/protokol-pristupov',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSablonyRoute = AuthenticatedSablonyRouteImport.update({
   id: '/sablony',
   path: '/sablony',
@@ -164,11 +171,12 @@ export interface FileRoutesByFullPath {
   '/nastavenia': typeof AuthenticatedNastaveniaRoute
   '/notifikacie': typeof AuthenticatedNotifikacieRoute
   '/platba': typeof AuthenticatedPlatbaRoute
-  '/presun': typeof AuthenticatedPresunRoute
   '/pohyby': typeof AuthenticatedPohybyRoute
   '/ponuky': typeof AuthenticatedPonukyRoute
+  '/presun': typeof AuthenticatedPresunRoute
   '/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
   '/profil': typeof AuthenticatedProfilRoute
+  '/protokol-pristupov': typeof AuthenticatedProtokolPristupovRoute
   '/sablony': typeof AuthenticatedSablonyRoute
   '/trvale-prikazy': typeof AuthenticatedTrvalePrikazyRoute
   '/karty/$id': typeof AuthenticatedKartyIdRoute
@@ -188,11 +196,12 @@ export interface FileRoutesByTo {
   '/nastavenia': typeof AuthenticatedNastaveniaRoute
   '/notifikacie': typeof AuthenticatedNotifikacieRoute
   '/platba': typeof AuthenticatedPlatbaRoute
-  '/presun': typeof AuthenticatedPresunRoute
   '/pohyby': typeof AuthenticatedPohybyRoute
   '/ponuky': typeof AuthenticatedPonukyRoute
+  '/presun': typeof AuthenticatedPresunRoute
   '/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
   '/profil': typeof AuthenticatedProfilRoute
+  '/protokol-pristupov': typeof AuthenticatedProtokolPristupovRoute
   '/sablony': typeof AuthenticatedSablonyRoute
   '/trvale-prikazy': typeof AuthenticatedTrvalePrikazyRoute
   '/karty/$id': typeof AuthenticatedKartyIdRoute
@@ -214,11 +223,12 @@ export interface FileRoutesById {
   '/_authenticated/nastavenia': typeof AuthenticatedNastaveniaRoute
   '/_authenticated/notifikacie': typeof AuthenticatedNotifikacieRoute
   '/_authenticated/platba': typeof AuthenticatedPlatbaRoute
-  '/_authenticated/presun': typeof AuthenticatedPresunRoute
   '/_authenticated/pohyby': typeof AuthenticatedPohybyRoute
   '/_authenticated/ponuky': typeof AuthenticatedPonukyRoute
+  '/_authenticated/presun': typeof AuthenticatedPresunRoute
   '/_authenticated/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
   '/_authenticated/profil': typeof AuthenticatedProfilRoute
+  '/_authenticated/protokol-pristupov': typeof AuthenticatedProtokolPristupovRoute
   '/_authenticated/sablony': typeof AuthenticatedSablonyRoute
   '/_authenticated/trvale-prikazy': typeof AuthenticatedTrvalePrikazyRoute
   '/_authenticated/karty/$id': typeof AuthenticatedKartyIdRoute
@@ -240,11 +250,12 @@ export interface FileRouteTypes {
     | '/nastavenia'
     | '/notifikacie'
     | '/platba'
-    | '/presun'
     | '/pohyby'
     | '/ponuky'
+    | '/presun'
     | '/prijemcovia'
     | '/profil'
+    | '/protokol-pristupov'
     | '/sablony'
     | '/trvale-prikazy'
     | '/karty/$id'
@@ -264,11 +275,12 @@ export interface FileRouteTypes {
     | '/nastavenia'
     | '/notifikacie'
     | '/platba'
-    | '/presun'
     | '/pohyby'
     | '/ponuky'
+    | '/presun'
     | '/prijemcovia'
     | '/profil'
+    | '/protokol-pristupov'
     | '/sablony'
     | '/trvale-prikazy'
     | '/karty/$id'
@@ -289,11 +301,12 @@ export interface FileRouteTypes {
     | '/_authenticated/nastavenia'
     | '/_authenticated/notifikacie'
     | '/_authenticated/platba'
-    | '/_authenticated/presun'
     | '/_authenticated/pohyby'
     | '/_authenticated/ponuky'
+    | '/_authenticated/presun'
     | '/_authenticated/prijemcovia'
     | '/_authenticated/profil'
+    | '/_authenticated/protokol-pristupov'
     | '/_authenticated/sablony'
     | '/_authenticated/trvale-prikazy'
     | '/_authenticated/karty/$id'
@@ -397,13 +410,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatbaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/presun': {
-      id: '/_authenticated/presun'
-      path: '/presun'
-      fullPath: '/presun'
-      preLoaderRoute: typeof AuthenticatedPresunRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/pohyby': {
       id: '/_authenticated/pohyby'
       path: '/pohyby'
@@ -418,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPonukyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/presun': {
+      id: '/_authenticated/presun'
+      path: '/presun'
+      fullPath: '/presun'
+      preLoaderRoute: typeof AuthenticatedPresunRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/prijemcovia': {
       id: '/_authenticated/prijemcovia'
       path: '/prijemcovia'
@@ -430,6 +443,13 @@ declare module '@tanstack/react-router' {
       path: '/profil'
       fullPath: '/profil'
       preLoaderRoute: typeof AuthenticatedProfilRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/protokol-pristupov': {
+      id: '/_authenticated/protokol-pristupov'
+      path: '/protokol-pristupov'
+      fullPath: '/protokol-pristupov'
+      preLoaderRoute: typeof AuthenticatedProtokolPristupovRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/sablony': {
@@ -484,11 +504,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNastaveniaRoute: typeof AuthenticatedNastaveniaRoute
   AuthenticatedNotifikacieRoute: typeof AuthenticatedNotifikacieRoute
   AuthenticatedPlatbaRoute: typeof AuthenticatedPlatbaRoute
-  AuthenticatedPresunRoute: typeof AuthenticatedPresunRoute
   AuthenticatedPohybyRoute: typeof AuthenticatedPohybyRoute
   AuthenticatedPonukyRoute: typeof AuthenticatedPonukyRoute
+  AuthenticatedPresunRoute: typeof AuthenticatedPresunRoute
   AuthenticatedPrijemcoviaRoute: typeof AuthenticatedPrijemcoviaRoute
   AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
+  AuthenticatedProtokolPristupovRoute: typeof AuthenticatedProtokolPristupovRoute
   AuthenticatedSablonyRoute: typeof AuthenticatedSablonyRoute
   AuthenticatedTrvalePrikazyRoute: typeof AuthenticatedTrvalePrikazyRoute
   AuthenticatedKartyIdRoute: typeof AuthenticatedKartyIdRoute
@@ -504,11 +525,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNastaveniaRoute: AuthenticatedNastaveniaRoute,
   AuthenticatedNotifikacieRoute: AuthenticatedNotifikacieRoute,
   AuthenticatedPlatbaRoute: AuthenticatedPlatbaRoute,
-  AuthenticatedPresunRoute: AuthenticatedPresunRoute,
   AuthenticatedPohybyRoute: AuthenticatedPohybyRoute,
   AuthenticatedPonukyRoute: AuthenticatedPonukyRoute,
+  AuthenticatedPresunRoute: AuthenticatedPresunRoute,
   AuthenticatedPrijemcoviaRoute: AuthenticatedPrijemcoviaRoute,
   AuthenticatedProfilRoute: AuthenticatedProfilRoute,
+  AuthenticatedProtokolPristupovRoute: AuthenticatedProtokolPristupovRoute,
   AuthenticatedSablonyRoute: AuthenticatedSablonyRoute,
   AuthenticatedTrvalePrikazyRoute: AuthenticatedTrvalePrikazyRoute,
   AuthenticatedKartyIdRoute: AuthenticatedKartyIdRoute,
