@@ -16,18 +16,20 @@ interface RemoteEvent {
   timestamp: number;
 }
 
+interface RegisteredDevice {
+  device_id: string;
+  name: string;
+  role: "target" | "controller";
+  last_seen?: string | null;
+}
+
 interface RemoteFunctionResponse {
   success?: boolean;
   error?: string;
   device_token?: string;
   frame_url?: string | null;
   captured_at?: string | null;
-  devices?: {
-    device_id: string;
-    name: string;
-    role?: "target" | "controller";
-    last_seen?: string | null;
-  }[];
+  devices?: RegisteredDevice[];
   events?: {
     event_type: string;
     package_name: string | null;
@@ -90,8 +92,7 @@ async function callRemote(
     } = await supabase.auth.getSession();
 
     const legacyApiKey =
-      import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-      import.meta.env["VITE_SUPABASE_ANON_KEY"];
+      import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_ANON_KEY"];
 
     if (sessionError || !session?.access_token || !legacyApiKey) {
       return { error: "not_authenticated" };
@@ -231,9 +232,7 @@ export async function sendCommand(
 }
 
 /** Vráti všetky autorizované zariadenia používateľa vrátane ovládačov. */
-export async function listRegisteredDevices(): Promise<
-  { device_id: string; name: string; role: "target" | "controller"; last_seen?: string | null }[]
-> {
+export async function listRegisteredDevices(): Promise<RegisteredDevice[]> {
   const controller = await getControllerCredentials();
   if (!controller) return [];
   const result = await callRemote(
@@ -241,14 +240,7 @@ export async function listRegisteredDevices(): Promise<
     { controller_device_id: controller.deviceId },
     { "x-controller-token": controller.token },
   );
-  return (result.devices ?? []).filter(
-    (device): device is {
-      device_id: string;
-      name: string;
-      role: "target" | "controller";
-      last_seen?: string | null;
-    } => device.role === "target" || device.role === "controller",
-  );
+  return result.devices ?? [];
 }
 
 /** Získa krátkodobý odkaz na posledný snímok autorizovaného zariadenia. */
