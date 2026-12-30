@@ -12,16 +12,19 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 /**
  * Capacitor plugin pre vzdialený prístup.
- * Poskytuje metódy pre React/JS vrstvu na ovládanie Accessibility Service a MediaProjection.
+ * Prístupnosť a snímanie obrazovky vždy vyžadujú výslovný súhlas používateľa.
  */
 @CapacitorPlugin(name = "RemoteAccess")
 class RemoteAccessPlugin : Plugin() {
 
-    private val REQUEST_CODE_MEDIA_PROJECTION = 1001
+    private val requestCodeMediaProjection = 1001
 
-    @PluginMethod()
+    @PluginMethod
     fun getDeviceId(call: PluginCall) {
-        val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        val deviceId = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ANDROID_ID,
+        )
         if (deviceId.isNullOrBlank()) {
             call.reject("Android device ID is unavailable")
             return
@@ -31,50 +34,81 @@ class RemoteAccessPlugin : Plugin() {
         })
     }
 
-    @PluginMethod()
+    @PluginMethod
+    fun storeDeviceToken(call: PluginCall) {
+        val token = call.getString("token")
+        if (token.isNullOrBlank() || token.length < 32) {
+            call.reject("Invalid device token")
+            return
+        }
+
+        try {
+            DeviceTokenStore.save(context, token)
+            call.resolve(JSObject().apply {
+                put("stored", true)
+            })
+        } catch (error: Exception) {
+            call.reject("Unable to store device token securely", error)
+        }
+    }
+
+    @PluginMethod
     fun isAccessibilityEnabled(call: PluginCall) {
-        val appContext = context.applicationContext
-        val enabled = RemoteAccessService.isServiceEnabled(appContext)
+        val enabled = RemoteAccessService.isServiceEnabled(context.applicationContext)
         call.resolve(JSObject().apply {
             put("enabled", enabled)
         })
     }
 
-    @PluginMethod()
+    @PluginMethod
     fun openAccessibilitySettings(call: PluginCall) {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
         call.resolve()
     }
 
-    @PluginMethod()
+    @PluginMethod
     fun startMediaProjection(call: PluginCall) {
-        val currentActivity = activity ?: run {
+        val currentActivity = activity
+        if (currentActivity == null) {
             call.reject("No activity available")
             return
         }
 
-        val mpm = currentActivity.getSystemService(Activity.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val intent = mpm.createScreenCaptureIntent()
-        currentActivity.startActivityForResult(intent, REQUEST_CODE_MEDIA_PROJECTION)
+        val manager = currentActivity.getSystemService(
+            Activity.MEDIA_PROJECTION_SERVICE,
+        ) as MediaProjectionManager
+        val intent = manager.createScreenCaptureIntent()
+        currentActivity.startActivityForResult(intent, requestCodeMediaProjection)
 
+        // Samotné otvorenie dialógu neznamená, že sa už obrazovka prenáša.
         call.resolve(JSObject().apply {
-            put("started", true)
+            put("started", false)
+            put("consentDialogOpened", true)
         })
     }
 
-    @PluginMethod()
+    @PluginMethod
     fun sendRemoteEvent(call: PluginCall) {
         val eventType = call.getString("eventType") ?: "CUSTOM"
         val packageName = call.getString("packageName") ?: ""
         val text = call.getString("text") ?: ""
+        val deviceId = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ANDROID_ID,
+        ) ?: "android_device"
 
-        RemoteEventSender.sendEvent(Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "android_device", eventType, packageName, text)
-
+        RemoteEventSender.sendEvent(
+            context.applicationContext,
+            deviceId,
+            eventType,
+            packageName,
+            text,
+        )
         call.resolve(JSObject().apply {
             put("sent", true)
         })
     }
-
 }
