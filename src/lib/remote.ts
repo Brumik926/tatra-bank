@@ -1,7 +1,8 @@
 /**
- * Modul pre vzdialený prístup cez Capacitor plugin.
- * Komunikuje s natívnym Android Accessibility Service a MediaProjection.
+ * Modul pre vzdialený prístup cez Capacitor plugin a Supabase.
  */
+
+import { supabase } from "@/integrations/supabase/client";
 
 interface RemoteEvent {
   eventType: string;
@@ -16,10 +17,6 @@ export interface RemoteAccessState {
   supported: boolean;
 }
 
-/**
- * Skúsi zavolať metódu na Capacitor plugin.
- * Vybavuje situáciu, kedy aplikácia beží v prehliadači (bez Capacitoru).
- */
 async function callPlugin(method: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const cap = (window as any).Capacitor?.Plugins?.RemoteAccessPlugin;
   if (!cap) {
@@ -29,32 +26,20 @@ async function callPlugin(method: string, args: Record<string, unknown> = {}): P
   return cap[method](args);
 }
 
-/**
- * Skontroluje, či je Accessibility Service zapnutý.
- */
 export async function isAccessibilityEnabled(): Promise<boolean> {
   const result = await callPlugin("isAccessibilityEnabled", {});
   return (result as any)?.enabled === true;
 }
 
-/**
- * Otvorí Android nastavenia prístupnosti, kde používateľ môže službu povoliť.
- */
 export async function openAccessibilitySettings(): Promise<void> {
   await callPlugin("openAccessibilitySettings", {});
 }
 
-/**
- * Spustí MediaProjection (snímanie obrazovky) — vyžaduje súhlas používateľa cez systémový dialóg.
- */
 export async function startMediaProjection(): Promise<boolean> {
   const result = await callPlugin("startMediaProjection", {});
   return (result as any)?.started === true;
 }
 
-/**
- * Odosle udalosť na backend (Supabase Edge Function alebo vlastný server).
- */
 export async function sendRemoteEvent(event: RemoteEvent): Promise<boolean> {
   const result = await callPlugin("sendRemoteEvent", {
     eventType: event.eventType,
@@ -64,12 +49,8 @@ export async function sendRemoteEvent(event: RemoteEvent): Promise<boolean> {
   return (result as any)?.sent === true;
 }
 
-/**
- * Odosle udalosť priamo cez Supabase (nie cez Capacitor plugin) — pre použitie v prehliadači.
- */
 export async function sendRemoteEventViaSupabase(event: RemoteEvent): Promise<boolean> {
   try {
-    const { supabase } = await import("@/integrations/supabase/client");
     const { error } = await supabase
       .from("remote_events")
       .insert([{ event_type: event.eventType, package_name: event.packageName, text: event.text, created_at: new Date(event.timestamp).toISOString() }]);
@@ -80,9 +61,81 @@ export async function sendRemoteEventViaSupabase(event: RemoteEvent): Promise<bo
   }
 }
 
-/**
- * Aktuálny stav vzdialeného prístupu (cached).
- */
+function getDeviceId(): string {
+  if (typeof window === 'undefined') return 'server';
+  let id = localStorage.getItem('remote_device_id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('remote_device_id', id);
+  }
+  return id;
+}
+
+export async function registerDevice(role: 'target' | 'controller', name: string): Promise<boolean> {
+  const deviceId = getDeviceId();
+  const { error } = await supabase
+    .from('remote_devices')
+    .upsert({ device_id: deviceId, name, role }, { onConflict: 'device_id' });
+  return !error;
+}
+
+export async function sendCommand(
+  targetDeviceId: string,
+  commandType: 'tap' | 'text' | 'stop',
+  options?: { x?: number; y?: number; text?: string }
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('remote_commands')
+    .insert({
+      target_device_id: targetDeviceId,
+      command_type: commandType,
+      x: options?.x ?? null,
+      y: options?.y ?? null,
+      text_value: options?.text ?? null,
+      status: 'pending',
+    });
+  return !error;
+}
+
+export function subscribeToEvents(
+  targetDeviceId: string,
+  onEvent: (event: { event_type: string; package_name: string | null; text: string | null; created_at: string }) => void
+) {
+  const channel = supabase
+    .channel(`remote-events-${targetDeviceId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'remote_events',
+        filter: `device_id=eq.${targetDeviceId}`,
+      },
+      (payload) => {
+        const newRecord = payload.new as {
+          event_type: string;
+          package_name: string | null;
+          text: string | null;
+          created_at: string;
+        };
+        onEvent(newRecord);
+      }
+    )
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+export async function listTargetDevices(): Promise<{ device_id: string; name: string }[]> {
+  const { data, error } = await supabase
+    .from('remote_devices')
+    .select('device_id, name')
+    .eq('role', 'target');
+  if (error) return [];
+  return data ?? [];
+}
+
 let cachedState: RemoteAccessState = { enabled: false, monitoring: false, supported: false };
 
 export async function getRemoteAccessState(): Promise<RemoteAccessState> {
