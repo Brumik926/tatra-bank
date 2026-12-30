@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const LEGACY_AUTH_USER_URL = "https://uilcfayxlvchfemeougi.supabase.co/auth/v1/user";
+const LEGACY_AUTH_USER_URL = "https://ifhabnwblmpgucwylfdx.supabase.co/auth/v1/user";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-legacy-apikey, x-device-token, x-controller-token",
@@ -30,13 +30,22 @@ async function authenticateUser(req: Request): Promise<string | null> {
   const legacyApiKey = req.headers.get("x-legacy-apikey");
   if (!token || !legacyApiKey) return null;
 
-  const response = await fetch(LEGACY_AUTH_USER_URL, {
-    headers: {
-      apikey: legacyApiKey,
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  if (!response.ok) return null;
+  let response: Response;
+  try {
+    response = await fetch(LEGACY_AUTH_USER_URL, {
+      headers: {
+        apikey: legacyApiKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch (error) {
+    console.error("[remote-access] Legacy Auth connection failed:", error);
+    return null;
+  }
+  if (!response.ok) {
+    console.error("[remote-access] Legacy Auth rejected the session:", response.status);
+    return null;
+  }
   const user = await response.json();
   return typeof user?.id === "string" ? user.id : null;
 }
@@ -62,7 +71,10 @@ Deno.serve(async (req: Request) => {
 
   const operation = typeof body.operation === "string" ? body.operation : "";
   const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
-  if (!deviceId || deviceId.length > 128) return reply({ error: "invalid_device_id" }, 400);
+  // list_devices addresses the authenticated account, not an individual device.
+  if (operation !== "list_devices" && (!deviceId || deviceId.length > 128)) {
+    return reply({ error: "invalid_device_id" }, 400);
+  }
 
   if (["poll_commands", "push_event", "mark_command_done", "upload_frame", "clear_frame"].includes(operation)) {
     const rawToken = req.headers.get("x-device-token") ?? "";

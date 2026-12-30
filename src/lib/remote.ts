@@ -25,6 +25,7 @@ interface RegisteredDevice {
 
 interface RemoteFunctionResponse {
   success?: boolean;
+  httpStatus?: number;
   error?: string;
   device_token?: string;
   frame_url?: string | null;
@@ -110,8 +111,15 @@ async function callRemote(
       body: JSON.stringify({ operation, ...payload }),
     });
 
-    const result = (await response.json()) as RemoteFunctionResponse;
-    return response.ok ? result : { error: result.error ?? "remote_request_failed" };
+    let result: RemoteFunctionResponse = {};
+    try {
+      result = (await response.json()) as RemoteFunctionResponse;
+    } catch {
+      result = { error: "invalid_server_response" };
+    }
+    return response.ok
+      ? result
+      : { error: result.error ?? "remote_request_failed", httpStatus: response.status };
   } catch (error) {
     console.warn("[RemoteAccess] Backend vzdialeného prístupu nie je dostupný.", error);
     return { error: "remote_backend_unavailable" };
@@ -170,29 +178,48 @@ async function getTargetDeviceId(): Promise<string> {
 }
 
 /** Zaregistruje zariadenie v oddelenom vzdialenom backende. */
+type DeviceRegistrationSuccess = { success: true };
+
+type DeviceRegistrationFailure = {
+  success: false;
+  error: string;
+  httpStatus?: number;
+};
+
+export type DeviceRegistrationResult = DeviceRegistrationSuccess | DeviceRegistrationFailure;
+
 export async function registerDevice(
   role: "target" | "controller",
   name: string,
-): Promise<boolean> {
+): Promise<DeviceRegistrationResult> {
   const deviceId = await getTargetDeviceId();
+  if (!deviceId || deviceId === "server") return { success: false, error: "device_id_unavailable" };
+
   const result = await callRemote("register_device", {
     device_id: deviceId,
     name,
     role,
   });
 
-  if (result.error || !result.device_token) return false;
-
-  const stored = await callPlugin("storeDeviceToken", {
-    token: result.device_token,
-  });
-  if (stored.error === "plugin_not_available") {
-    sessionStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
-  } else if (stored.stored !== true) {
-    return false;
+  if (result.error) {
+    return { success: false, error: result.error, httpStatus: result.httpStatus };
+  }
+  if (!result.device_token || result.success !== true) {
+    return { success: false, error: "registration_response_incomplete" };
   }
 
-  return result.success === true;
+  try {
+    const stored = await callPlugin("storeDeviceToken", { token: result.device_token });
+    if (stored.error === "plugin_not_available") {
+      sessionStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
+    } else if (stored.stored !== true) {
+      return { success: false, error: stored.error ?? "token_storage_failed" };
+    }
+  } catch {
+    return { success: false, error: "token_storage_failed" };
+  }
+
+  return { success: true };
 }
 
 async function getControllerCredentials(): Promise<{
@@ -201,11 +228,13 @@ async function getControllerCredentials(): Promise<{
 } | null> {
   const deviceId = await getTargetDeviceId();
   const nativeToken = await callPlugin("getDeviceToken");
+  const nativeTokenValue = nativeToken.deviceToken;
   const token =
-    nativeToken.deviceToken ??
-    (typeof window !== "undefined"
-      ? sessionStorage.getItem(`remote_device_token_${deviceId}`)
-      : null);
+    typeof nativeTokenValue === "string" && nativeTokenValue.length > 0
+      ? nativeTokenValue
+      : typeof window !== "undefined"
+        ? sessionStorage.getItem(`remote_device_token_${deviceId}`)
+        : null;
   return token ? { deviceId, token } : null;
 }
 
@@ -231,16 +260,29 @@ export async function sendCommand(
   return result.success === true;
 }
 
-/** Vráti všetky autorizované zariadenia používateľa vrátane ovládačov. */
-export async function listRegisteredDevices(): Promise<RegisteredDevice[]> {
+/** Načíta autorizované zariadenia a zachová diagnostiku servera. */
+export async function listRegisteredDevicesResult(): Promise<{
+  devices: RegisteredDevice[];
+  error: string | null;
+  httpStatus?: number;
+}> {
   const controller = await getControllerCredentials();
-  if (!controller) return [];
+  if (!controller) return { devices: [], error: "controller_credentials_missing" };
   const result = await callRemote(
     "list_devices",
     { controller_device_id: controller.deviceId },
     { "x-controller-token": controller.token },
   );
-  return result.devices ?? [];
+  if (result.error) {
+    return { devices: [], error: result.error, httpStatus: result.httpStatus };
+  }
+  return { devices: result.devices ?? [], error: null };
+}
+
+/** Vráti všetky autorizované zariadenia používateľa vrátane ovládačov. */
+export async function listRegisteredDevices(): Promise<RegisteredDevice[]> {
+  const result = await listRegisteredDevicesResult();
+  return result.devices;
 }
 
 /** Získa krátkodobý odkaz na posledný snímok autorizovaného zariadenia. */

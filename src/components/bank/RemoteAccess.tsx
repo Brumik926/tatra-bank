@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Cpu, MousePointer2, ShieldAlert } from "lucide-react";
+import { Cpu, MousePointer2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,7 @@ import {
   getRemoteAccessState,
   isAccessibilityEnabled,
   listRegisteredDevices,
+  listRegisteredDevicesResult,
   listTargetDevices,
   openAccessibilitySettings,
   registerDevice,
@@ -34,6 +35,33 @@ import {
 } from "@/lib/remote";
 
 type Role = "target" | "controller";
+
+function registrationErrorMessage(error: string, status?: number): string {
+  const messages: Record<string, string> = {
+    not_authenticated:
+      "Prihlasovacia relácia sa nenašla alebo vypršala. Zatvorte a znovu otvorte aplikáciu; účet ani údaje nemažte.",
+    user_unauthorized:
+      "Server odmietol overiť existujúce prihlásenie. Skontrolujte internetové pripojenie a skúste to znova.",
+    remote_backend_unavailable:
+      "Registračný server nie je dostupný. Skontrolujte internetové pripojenie.",
+    device_belongs_to_another_account: "Toto zariadenie je už priradené k inému účtu.",
+    invalid_device_id: "Telefón neposkytol platné identifikačné číslo zariadenia.",
+    device_lookup_failed: "Server nedokázal načítať registráciu zariadenia.",
+    device_registration_failed: "Server nedokázal zaregistrovať zariadenie.",
+    token_storage_failed:
+      "Server zariadenie prijal, ale telefón nedokázal bezpečne uložiť jeho prístupový token.",
+    plugin_not_available:
+      "V aplikácii chýba natívna podpora vzdialeného prístupu. Je potrebné opraviť zostavenie aplikácie.",
+    invalid_server_response: "Registračný server vrátil neplatnú odpoveď.",
+    registration_response_incomplete: "Registračný server nepotvrdil úplnú registráciu.",
+    device_id_unavailable: "Nepodarilo sa získať identifikátor tohto telefónu.",
+    remote_request_failed: "Registračný server požiadavku odmietol.",
+  };
+  return (
+    (messages[error] ?? "Registrácia zlyhala: " + error) +
+    (status ? " Kód HTTP: " + status + "." : "")
+  );
+}
 
 type RemoteEvent = {
   event_type: string;
@@ -56,6 +84,8 @@ export function RemoteAccess() {
   const [registeredDevices, setRegisteredDevices] = useState<
     { device_id: string; name: string; role: Role; last_seen?: string | null }[]
   >([]);
+  const [deviceListError, setDeviceListError] = useState("");
+  const [refreshingDevices, setRefreshingDevices] = useState(false);
   const [events, setEvents] = useState<RemoteEvent[]>([]);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameTimestamp, setFrameTimestamp] = useState<string | null>(null);
@@ -77,21 +107,46 @@ export function RemoteAccess() {
     return () => window.clearInterval(timer);
   }, [loadState]);
 
+  const refreshDevices = useCallback(async () => {
+    setRefreshingDevices(true);
+    setDeviceListError("");
+    try {
+      const [registeredResult, targets] = await Promise.all([
+        listRegisteredDevicesResult(),
+        listTargetDevices(),
+      ]);
+      setTargetDevices(targets);
+      setRegisteredDevices(registeredResult.devices);
+      if (registeredResult.error) {
+        const labels: Record<string, string> = {
+          controller_credentials_missing:
+            "V tomto telefóne chýba token ovládača. Skontrolujte registráciu ovládača.",
+          controller_unauthorized: "Server odmietol token ovládača (HTTP 401).",
+          user_unauthorized: "Prihlásenie k účtu už nie je platné (HTTP 401).",
+          remote_backend_unavailable: "Server vzdialeného prístupu nie je dostupný.",
+          device_list_failed: "Server nedokázal načítať zoznam zariadení.",
+        };
+        setDeviceListError(
+          labels[registeredResult.error] ??
+            `Chyba načítania: ${registeredResult.error}${registeredResult.httpStatus ? ` (HTTP ${registeredResult.httpStatus})` : ""}`,
+        );
+      } else if (registeredResult.devices.length === 0) {
+        setDeviceListError(
+          "Server odpovedal úspešne, ale pre tento účet nevrátil žiadne zariadenia.",
+        );
+      }
+    } catch (error) {
+      console.error("[RemoteAccess] Obnovenie zariadení zlyhalo.", error);
+      setDeviceListError("Nepodarilo sa obnoviť zoznam zariadení.");
+    } finally {
+      setRefreshingDevices(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (role !== "controller") return;
-    let active = true;
-    void Promise.all([listTargetDevices(), listRegisteredDevices()]).then(
-      ([targets, registered]) => {
-        if (active) {
-          setTargetDevices(targets);
-          setRegisteredDevices(registered);
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [role]);
+    void refreshDevices();
+  }, [role, refreshDevices]);
 
   useEffect(() => {
     if (role !== "controller" || !targetDeviceId) return;
@@ -136,9 +191,9 @@ export function RemoteAccess() {
   const handleEnable = async () => {
     setLoading(true);
     try {
-      const registered = await registerDevice("target", "Môj cieľ");
-      if (!registered) {
-        setMessage("Registrácia zariadenia zlyhala. Skontrolujte prihlásenie.");
+      const registration = await registerDevice("target", "Môj cieľ");
+      if (!registration.success) {
+        setMessage(registrationErrorMessage(registration.error, registration.httpStatus));
         return;
       }
 
@@ -163,13 +218,13 @@ export function RemoteAccess() {
   const handleRegisterController = async () => {
     setLoading(true);
     try {
-      const registered = await registerDevice("controller", "Môj ovládač");
+      const registration = await registerDevice("controller", "Môj ovládač");
       setMessage(
-        registered
+        registration.success
           ? "Ovládacie zariadenie je zaregistrované."
-          : "Registrácia ovládača zlyhala. Skontrolujte prihlásenie.",
+          : registrationErrorMessage(registration.error, registration.httpStatus),
       );
-      if (registered) {
+      if (registration.success) {
         setTargetDevices(await listTargetDevices());
         setRegisteredDevices(await listRegisteredDevices());
       }
@@ -184,9 +239,9 @@ export function RemoteAccess() {
   const handleStartProjection = async () => {
     setLoading(true);
     try {
-      const registered = await registerDevice("target", "Môj cieľ");
-      if (!registered) {
-        setMessage("Pred zdieľaním obrazovky sa prihláste a zaregistrujte toto zariadenie.");
+      const registration = await registerDevice("target", "Môj cieľ");
+      if (!registration.success) {
+        setMessage(registrationErrorMessage(registration.error, registration.httpStatus));
         return;
       }
 
@@ -385,6 +440,20 @@ export function RemoteAccess() {
             >
               Zaregistrovať ovládač
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refreshDevices()}
+              disabled={refreshingDevices || loading}
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${refreshingDevices ? "animate-spin" : ""}`} />
+              {refreshingDevices ? "Obnovujem..." : "Obnoviť zariadenia"}
+            </Button>
+            {deviceListError && (
+              <Alert variant="destructive">
+                <AlertDescription>{deviceListError}</AlertDescription>
+              </Alert>
+            )}
             <Select value={targetDeviceId} onValueChange={setTargetDeviceId}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Vyberte cieľové zariadenie" />
