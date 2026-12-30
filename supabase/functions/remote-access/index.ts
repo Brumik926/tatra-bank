@@ -64,19 +64,32 @@ Deno.serve(async (req: Request) => {
   const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
   if (!deviceId || deviceId.length > 128) return reply({ error: "invalid_device_id" }, 400);
 
-  if (["poll_commands", "push_event", "mark_command_done", "upload_frame"].includes(operation)) {
+  if (["poll_commands", "push_event", "mark_command_done", "upload_frame", "clear_frame"].includes(operation)) {
     const rawToken = req.headers.get("x-device-token") ?? "";
     if (rawToken.length < 32) return reply({ error: "device_unauthorized" }, 401);
     const tokenHash = await sha256(rawToken);
     const { data: device, error } = await admin
       .from("remote_devices")
-      .select("device_id, owner_id, role")
+      .select("device_id, owner_id, role, latest_frame_path")
       .eq("device_id", deviceId)
       .eq("device_token_hash", tokenHash)
       .maybeSingle();
     if (error || !device || device.role !== "target") return reply({ error: "device_unauthorized" }, 401);
 
     await admin.from("remote_devices").update({ last_seen: new Date().toISOString() }).eq("device_id", deviceId);
+
+    if (operation === "clear_frame") {
+      const framePath = device.latest_frame_path as string | null;
+      const { error: clearError } = await admin
+        .from("remote_devices")
+        .update({ latest_frame_path: null, latest_frame_at: null })
+        .eq("device_id", deviceId);
+      if (clearError) return reply({ error: "frame_clear_failed" }, 500);
+      if (framePath) {
+        await admin.storage.from("remote-frames").remove([framePath]);
+      }
+      return reply({ success: true });
+    }
 
     if (operation === "upload_frame") {
       const encodedFrame = typeof body.frame_base64 === "string" ? body.frame_base64 : "";
