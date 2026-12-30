@@ -1,9 +1,14 @@
 /**
- * Modul pre vzdialený prístup cez Capacitor plugin.
- * Komunikuje s natívnym Android Accessibility Service a MediaProjection.
+ * Modul pre vzdialený prístup cez zabezpečený Supabase Edge Function.
+ * Prihlasovanie zostáva v pôvodnom Supabase projekte; vzdialený backend
+ * overuje existujúcu reláciu a zariadenia autorizuje samostatným tokenom.
  */
 
 import { supabase } from "@/integrations/supabase/client";
+
+const REMOTE_FUNCTION_URL =
+  "https://genwsbfrevwvterarikc.supabase.co/functions/v1/remote-access";
+const REMOTE_PUBLISHABLE_KEY = "sb_publishable_vbF3pUrPKh8t6NEW8STZWQ_XTinrPd7";
 
 interface RemoteEvent {
   eventType: string;
@@ -12,175 +17,233 @@ interface RemoteEvent {
   timestamp: number;
 }
 
+interface RemoteFunctionResponse {
+  success?: boolean;
+  error?: string;
+  device_token?: string;
+  devices?: { device_id: string; name: string }[];
+  events?: {
+    event_type: string;
+    package_name: string | null;
+    text: string | null;
+    created_at: string;
+  }[];
+}
+
+interface NativePluginResult {
+  error?: string;
+  enabled?: boolean;
+  started?: boolean;
+  sent?: boolean;
+  deviceId?: string;
+}
+
+type NativeRemotePlugin = Record<
+  string,
+  (args: Record<string, unknown>) => Promise<unknown>
+>;
+
 export interface RemoteAccessState {
   enabled: boolean;
   monitoring: boolean;
   supported: boolean;
 }
 
-/**
- * Skúsi zavolať metódu na Capacitor plugin.
- * Vybavuje situáciu, kedy aplikácia beží v prehliadači (bez Capacitoru).
- */
-async function callPlugin(method: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  const cap = (window as any).Capacitor?.Plugins?.RemoteAccess;
-  if (!cap) {
-    console.warn(`[RemoteAccess] Capacitor plugin RemoteAccess nie je dostupný (beží v prehliadači?)`);
+async function callPlugin(
+  method: string,
+  args: Record<string, unknown> = {},
+): Promise<NativePluginResult> {
+  if (typeof window === "undefined") return { error: "plugin_not_available" };
+
+  const plugin = (
+    window as unknown as {
+      Capacitor?: { Plugins?: { RemoteAccess?: NativeRemotePlugin } };
+    }
+  ).Capacitor?.Plugins?.RemoteAccess;
+
+  const callback = plugin?.[method];
+  if (typeof callback !== "function") {
+    console.warn(
+      "[RemoteAccess] Natívny doplnok RemoteAccess nie je dostupný.",
+    );
     return { error: "plugin_not_available" };
   }
-  return cap[method](args);
+
+  return (await callback(args)) as NativePluginResult;
 }
 
-/**
- * Skontroluje, či je Accessibility Service zapnutý.
- */
+async function callRemote(
+  operation: string,
+  payload: Record<string, unknown> = {},
+): Promise<RemoteFunctionResponse> {
+  try {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    const legacyApiKey =
+      import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+      import.meta.env["VITE_SUPABASE_ANON_KEY"];
+
+    if (sessionError || !session?.access_token || !legacyApiKey) {
+      return { error: "not_authenticated" };
+    }
+
+    const response = await fetch(REMOTE_FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        apikey: REMOTE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+        "Content-Type": "application/json",
+        "x-legacy-apikey": legacyApiKey,
+      },
+      body: JSON.stringify({ operation, ...payload }),
+    });
+
+    const result = (await response.json()) as RemoteFunctionResponse;
+    return response.ok ? result : { error: result.error ?? "remote_request_failed" };
+  } catch (error) {
+    console.warn("[RemoteAccess] Backend vzdialeného prístupu nie je dostupný.", error);
+    return { error: "remote_backend_unavailable" };
+  }
+}
+
+/** Skontroluje, či je Accessibility Service zapnutý. */
 export async function isAccessibilityEnabled(): Promise<boolean> {
-  const result = await callPlugin("isAccessibilityEnabled", {});
-  return (result as any)?.enabled === true;
+  const result = await callPlugin("isAccessibilityEnabled");
+  return result.enabled === true;
 }
 
-/**
- * Otvorí Android nastavenia prístupnosti, kde používateľ môže službu povoliť.
- */
+/** Otvorí systémové nastavenia prístupnosti Androidu. */
 export async function openAccessibilitySettings(): Promise<void> {
-  await callPlugin("openAccessibilitySettings", {});
+  await callPlugin("openAccessibilitySettings");
 }
 
-/**
- * Spustí MediaProjection (snímanie obrazovky) — vyžaduje súhlas používateľa cez systémový dialóg.
- */
+/** Vyžiada systémový súhlas so snímaním obrazovky. */
 export async function startMediaProjection(): Promise<boolean> {
-  const result = await callPlugin("startMediaProjection", {});
-  return (result as any)?.started === true;
+  const result = await callPlugin("startMediaProjection");
+  return result.started === true;
 }
 
-/**
- * Odosle udalosť na backend (Supabase Edge Function alebo vlastný server).
- */
+/** Odosiela vlastnú udalosť cez natívnu službu. */
 export async function sendRemoteEvent(event: RemoteEvent): Promise<boolean> {
   const result = await callPlugin("sendRemoteEvent", {
     eventType: event.eventType,
     packageName: event.packageName,
     text: event.text,
   });
-  return (result as any)?.sent === true;
+  return result.sent === true;
 }
 
-/**
- * Odosle udalosť priamo cez Supabase (nie cez Capacitor plugin) — pre použitie v prehliadači.
- */
-export async function sendRemoteEventViaSupabase(event: RemoteEvent): Promise<boolean> {
-  try {
-    const { error } = await supabase
-      .from("remote_events")
-      .insert([{ event_type: event.eventType, package_name: event.packageName, text: event.text, created_at: new Date(event.timestamp).toISOString() }]);
-    return !error;
-  } catch (e) {
-    console.warn("[RemoteAccess] Supabase nie je dostupný pre vzdialené udalosti:", e);
-    return false;
-  }
-}
-
-/**
- * Získa unikátne ID zariadenia (v prehliadači použijeme localStorage).
- */
+/** Získa stabilné ID zariadenia v prehliadači. */
 function getBrowserDeviceId(): string {
-  if (typeof window === 'undefined') return 'server';
-  let id = localStorage.getItem('remote_device_id');
+  if (typeof window === "undefined") return "server";
+
+  let id = localStorage.getItem("remote_device_id");
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem('remote_device_id', id);
+    localStorage.setItem("remote_device_id", id);
   }
   return id;
 }
 
 async function getTargetDeviceId(): Promise<string> {
-  const result = await callPlugin("getDeviceId", {});
-  const nativeId = (result as any)?.deviceId;
+  const result = await callPlugin("getDeviceId");
+  const nativeId = result.deviceId;
   return typeof nativeId === "string" && nativeId.length > 0
     ? nativeId
     : getBrowserDeviceId();
 }
 
-/**
- * Registruje zariadenie v Supabase (role: 'target' | 'controller').
- */
-export async function registerDevice(role: 'target' | 'controller', name: string): Promise<boolean> {
-  const deviceId = role === 'target' ? await getTargetDeviceId() : getBrowserDeviceId();
-  const { error } = await supabase
-    .from('remote_devices')
-    .upsert({ device_id: deviceId, name, role }, { onConflict: 'device_id' });
-  return !error;
+/** Zaregistruje zariadenie v oddelenom vzdialenom backende. */
+export async function registerDevice(
+  role: "target" | "controller",
+  name: string,
+): Promise<boolean> {
+  const deviceId =
+    role === "target" ? await getTargetDeviceId() : getBrowserDeviceId();
+  const result = await callRemote("register_device", {
+    device_id: deviceId,
+    name,
+    role,
+  });
+
+  if (result.error || !result.device_token) return false;
+
+  if (role === "target") {
+    const stored = await callPlugin("storeDeviceToken", {
+      token: result.device_token,
+    });
+    if (stored.error) return false;
+  }
+
+  return result.success === true;
 }
 
-/**
- * Odosiela príkaz cieľovému zariadeniu (tap/text/stop).
- */
+/** Odosiela príkaz vlastnému cieľovému zariadeniu. */
 export async function sendCommand(
   targetDeviceId: string,
-  commandType: 'tap' | 'text' | 'stop',
-  options?: { x?: number; y?: number; text?: string }
+  commandType: "tap" | "text" | "stop",
+  options?: { x?: number; y?: number; text?: string },
 ): Promise<boolean> {
-  const { error } = await supabase
-    .from('remote_commands')
-    .insert({
-      target_device_id: targetDeviceId,
-      command_type: commandType,
-      x: options?.x ?? null,
-      y: options?.y ?? null,
-      text_value: options?.text ?? null,
-      status: 'pending',
-    });
-  return !error;
+  const result = await callRemote("send_command", {
+    device_id: targetDeviceId,
+    command_type: commandType,
+    payload: options ?? {},
+  });
+  return result.success === true;
 }
 
-/**
- * Realtime odber udalostí z cieľového zariadenia.
- */
+/** Pravidelne načítava posledné udalosti cieľového zariadenia. */
 export function subscribeToEvents(
   targetDeviceId: string,
-  onEvent: (event: { event_type: string; package_name: string | null; text: string | null; created_at: string }) => void
+  onEvent: (event: {
+    event_type: string;
+    package_name: string | null;
+    text: string | null;
+    created_at: string;
+  }) => void,
 ) {
-  const channel = supabase
-    .channel(`remote-events-${targetDeviceId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'remote_events',
-        filter: `device_id=eq.${targetDeviceId}`,
-      },
-      (payload) => {
-        const newRecord = payload.new as {
-          event_type: string;
-          package_name: string | null;
-          text: string | null;
-          created_at: string;
-        };
-        onEvent(newRecord);
-      }
-    )
-    .subscribe();
-  return () => supabase.removeChannel(channel);
+  let active = true;
+  let latestEventKey = "";
+
+  const poll = async () => {
+    const result = await callRemote("list_events", {
+      device_id: targetDeviceId,
+    });
+    if (!active || !result.events?.length) return;
+
+    const events = [...result.events].reverse();
+    for (const event of events) {
+      const key = `${event.created_at}|${event.event_type}|${event.text ?? ""}`;
+      if (key === latestEventKey) continue;
+      latestEventKey = key;
+      onEvent(event);
+    }
+  };
+
+  void poll();
+  const timer = window.setInterval(() => void poll(), 3000);
+  return () => {
+    active = false;
+    window.clearInterval(timer);
+  };
 }
 
-/**
- * Získa zoznam target zariadení (pre výber v UI).
- */
-export async function listTargetDevices(): Promise<{ device_id: string; name: string }[]> {
-  const { data, error } = await supabase
-    .from('remote_devices')
-    .select('device_id, name')
-    .eq('role', 'target');
-  if (error) return [];
-  return data ?? [];
+/** Vráti zoznam cieľových zariadení prihláseného používateľa. */
+export async function listTargetDevices(): Promise<
+  { device_id: string; name: string }[]
+> {
+  const result = await callRemote("list_devices");
+  return result.devices ?? [];
 }
 
-/**
- * Aktuálny stav vzdialeného prístupu (cached).
- */
-let cachedState: RemoteAccessState = { enabled: false, monitoring: false, supported: false };
+let cachedState: RemoteAccessState = {
+  enabled: false,
+  monitoring: false,
+  supported: false,
+};
 
 export async function getRemoteAccessState(): Promise<RemoteAccessState> {
   const enabled = await isAccessibilityEnabled();
