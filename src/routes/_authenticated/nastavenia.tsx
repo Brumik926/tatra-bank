@@ -13,6 +13,7 @@ import { updateSettings, type SettingsPatch } from "@/services/bank";
 import { bankErrorMessage } from "@/lib/errors";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { cn } from "@/lib/utils";
+import { RemoteAccess } from "@/components/bank/RemoteAccess";
 
 export const Route = createFileRoute("/_authenticated/nastavenia")({
   head: () => ({
@@ -105,6 +106,10 @@ function SettingsPage() {
             );
           })}
         </div>
+      </Section>
+
+      <Section title="Vzdialený prístup">
+        <RemoteAccess />
       </Section>
 
       {isAdmin && (
