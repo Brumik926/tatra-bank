@@ -37,21 +37,29 @@ type Role = "target" | "controller";
 
 function registrationErrorMessage(error: string, status?: number): string {
   const messages: Record<string, string> = {
-    not_authenticated: "Prihlasovacia relácia sa nenašla alebo vypršala. Zatvorte a znovu otvorte aplikáciu; účet ani údaje nemažte.",
-    user_unauthorized: "Server odmietol overiť existujúce prihlásenie. Skontrolujte internetové pripojenie a skúste to znova.",
-    remote_backend_unavailable: "Registračný server nie je dostupný. Skontrolujte internetové pripojenie.",
+    not_authenticated:
+      "Prihlasovacia relácia sa nenašla alebo vypršala. Zatvorte a znovu otvorte aplikáciu; účet ani údaje nemažte.",
+    user_unauthorized:
+      "Server odmietol overiť existujúce prihlásenie. Skontrolujte internetové pripojenie a skúste to znova.",
+    remote_backend_unavailable:
+      "Registračný server nie je dostupný. Skontrolujte internetové pripojenie.",
     device_belongs_to_another_account: "Toto zariadenie je už priradené k inému účtu.",
     invalid_device_id: "Telefón neposkytol platné identifikačné číslo zariadenia.",
     device_lookup_failed: "Server nedokázal načítať registráciu zariadenia.",
     device_registration_failed: "Server nedokázal zaregistrovať zariadenie.",
-    token_storage_failed: "Server zariadenie prijal, ale telefón nedokázal bezpečne uložiť jeho prístupový token.",
-    plugin_not_available: "V aplikácii chýba natívna podpora vzdialeného prístupu. Je potrebné opraviť zostavenie aplikácie.",
+    token_storage_failed:
+      "Server zariadenie prijal, ale telefón nedokázal bezpečne uložiť jeho prístupový token.",
+    plugin_not_available:
+      "V aplikácii chýba natívna podpora vzdialeného prístupu. Je potrebné opraviť zostavenie aplikácie.",
     invalid_server_response: "Registračný server vrátil neplatnú odpoveď.",
     registration_response_incomplete: "Registračný server nepotvrdil úplnú registráciu.",
     device_id_unavailable: "Nepodarilo sa získať identifikátor tohto telefónu.",
     remote_request_failed: "Registračný server požiadavku odmietol.",
   };
-  return (messages[error] ?? "Registrácia zlyhala: " + error) + (status ? " Kód HTTP: " + status + "." : "");
+  return (
+    (messages[error] ?? "Registrácia zlyhala: " + error) +
+    (status ? " Kód HTTP: " + status + "." : "")
+  );
 }
 
 type RemoteEvent = {
