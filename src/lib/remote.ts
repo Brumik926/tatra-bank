@@ -261,16 +261,29 @@ export async function sendCommand(
   return result.success === true;
 }
 
-/** Vráti všetky autorizované zariadenia používateľa vrátane ovládačov. */
-export async function listRegisteredDevices(): Promise<RegisteredDevice[]> {
+/** Načíta autorizované zariadenia a zachová diagnostiku servera. */
+export async function listRegisteredDevicesResult(): Promise<{
+  devices: RegisteredDevice[];
+  error: string | null;
+  httpStatus?: number;
+}> {
   const controller = await getControllerCredentials();
-  if (!controller) return [];
+  if (!controller) return { devices: [], error: "controller_credentials_missing" };
   const result = await callRemote(
     "list_devices",
     { controller_device_id: controller.deviceId },
     { "x-controller-token": controller.token },
   );
-  return result.devices ?? [];
+  if (result.error) {
+    return { devices: [], error: result.error, httpStatus: result.httpStatus };
+  }
+  return { devices: result.devices ?? [], error: null };
+}
+
+/** Vráti všetky autorizované zariadenia používateľa vrátane ovládačov. */
+export async function listRegisteredDevices(): Promise<RegisteredDevice[]> {
+  const result = await listRegisteredDevicesResult();
+  return result.devices;
 }
 
 /** Získa krátkodobý odkaz na posledný snímok autorizovaného zariadenia. */
