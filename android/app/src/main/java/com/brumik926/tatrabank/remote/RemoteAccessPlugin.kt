@@ -81,8 +81,7 @@ class RemoteAccessPlugin : Plugin() {
 
     @PluginMethod
     fun startMediaProjection(call: PluginCall) {
-        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
-            as MediaProjectionManager
+        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(
             call,
             manager.createScreenCaptureIntent(),
