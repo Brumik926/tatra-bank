@@ -123,7 +123,7 @@ export async function openAccessibilitySettings(): Promise<void> {
 /** Vyžiada systémový súhlas so snímaním obrazovky. */
 export async function startMediaProjection(): Promise<boolean> {
   const result = await callPlugin("startMediaProjection");
-  return result.started === true;
+  return result.consentDialogOpened === true;
 }
 
 /** Odosiela vlastnú udalosť cez natívnu službu. */
@@ -206,7 +206,7 @@ export function subscribeToEvents(
   }) => void,
 ) {
   let active = true;
-  let latestEventKey = "";
+  const seenEventKeys = new Set<string>();
 
   const poll = async () => {
     const result = await callRemote("list_events", {
@@ -217,9 +217,14 @@ export function subscribeToEvents(
     const events = [...result.events].reverse();
     for (const event of events) {
       const key = `${event.created_at}|${event.event_type}|${event.text ?? ""}`;
-      if (key === latestEventKey) continue;
-      latestEventKey = key;
+      if (seenEventKeys.has(key)) continue;
+      seenEventKeys.add(key);
       onEvent(event);
+    }
+    while (seenEventKeys.size > 200) {
+      const oldest = seenEventKeys.values().next().value;
+      if (oldest) seenEventKeys.delete(oldest);
+    }
     }
   };
 
