@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
   const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
   if (!deviceId || deviceId.length > 128) return reply({ error: "invalid_device_id" }, 400);
 
-  if (["poll_commands", "push_event", "mark_command_done"].includes(operation)) {
+  if (["poll_commands", "push_event", "mark_command_done", "upload_frame"].includes(operation)) {
     const rawToken = req.headers.get("x-device-token") ?? "";
     if (rawToken.length < 32) return reply({ error: "device_unauthorized" }, 401);
     const tokenHash = await sha256(rawToken);
@@ -77,6 +77,42 @@ Deno.serve(async (req: Request) => {
     if (error || !device || device.role !== "target") return reply({ error: "device_unauthorized" }, 401);
 
     await admin.from("remote_devices").update({ last_seen: new Date().toISOString() }).eq("device_id", deviceId);
+
+    if (operation === "upload_frame") {
+      const encodedFrame = typeof body.frame_base64 === "string" ? body.frame_base64 : "";
+      if (!encodedFrame || encodedFrame.length > 1800000) {
+        return reply({ error: "invalid_frame_size" }, 413);
+      }
+
+      let frameBytes: Uint8Array;
+      try {
+        const binary = atob(encodedFrame);
+        frameBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      } catch {
+        return reply({ error: "invalid_frame_data" }, 400);
+      }
+      if (frameBytes.length < 4 || frameBytes[0] !== 0xff || frameBytes[1] !== 0xd8) {
+        return reply({ error: "jpeg_required" }, 400);
+      }
+
+      const framePath = `${device.owner_id}/${deviceId}/latest.jpg`;
+      const { error: uploadError } = await admin.storage
+        .from("remote-frames")
+        .upload(framePath, frameBytes, {
+          contentType: "image/jpeg",
+          cacheControl: "1",
+          upsert: true,
+        });
+      if (uploadError) return reply({ error: "frame_upload_failed" }, 500);
+
+      const capturedAt = new Date().toISOString();
+      const { error: updateError } = await admin
+        .from("remote_devices")
+        .update({ latest_frame_path: framePath, latest_frame_at: capturedAt })
+        .eq("device_id", deviceId);
+      if (updateError) return reply({ error: "frame_metadata_update_failed" }, 500);
+      return reply({ success: true, captured_at: capturedAt });
+    }
 
     if (operation === "poll_commands") {
       const { data, error: queryError } = await admin
@@ -241,16 +277,48 @@ Deno.serve(async (req: Request) => {
     return reply({ events: data ?? [] });
   }
 
+  if (operation === "get_frame") {
+    if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
+    const { data: target, error: targetError } = await admin
+      .from("remote_devices")
+      .select("latest_frame_path, latest_frame_at")
+      .eq("device_id", deviceId)
+      .eq("owner_id", ownerId)
+      .eq("role", "target")
+      .maybeSingle();
+    if (targetError || !target) return reply({ error: "target_not_found" }, 404);
+    if (!target.latest_frame_path) return reply({ frame_url: null, captured_at: null });
+
+    const { data: signedFrame, error: signedUrlError } = await admin.storage
+      .from("remote-frames")
+      .createSignedUrl(target.latest_frame_path, 60);
+    if (signedUrlError || !signedFrame) return reply({ error: "frame_unavailable" }, 500);
+    return reply({ frame_url: signedFrame.signedUrl, captured_at: target.latest_frame_at });
+  }
+
   if (operation === "revoke_device") {
     if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
+    const { data: existing } = await admin
+      .from("remote_devices")
+      .select("latest_frame_path")
+      .eq("device_id", deviceId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
     const { data, error } = await admin
       .from("remote_devices")
-      .update({ device_token_hash: null })
+      .update({
+        device_token_hash: null,
+        latest_frame_path: null,
+        latest_frame_at: null,
+      })
       .eq("device_id", deviceId)
       .eq("owner_id", ownerId)
       .select("device_id")
       .maybeSingle();
     if (error || !data) return reply({ error: "device_not_found" }, 404);
+    if (existing?.latest_frame_path) {
+      await admin.storage.from("remote-frames").remove([existing.latest_frame_path]);
+    }
     return reply({ success: true });
   }
 
