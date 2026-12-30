@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const LEGACY_AUTH_USER_URL = "https://uilcfayxlvchfemeougi.supabase.co/auth/v1/user";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-legacy-apikey, x-device-token",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-legacy-apikey, x-device-token, x-controller-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
@@ -156,13 +156,16 @@ Deno.serve(async (req: Request) => {
   }
 
   if (operation === "list_devices") {
-    const { data, error } = await admin
+    let query = admin
       .from("remote_devices")
-      .select("device_id, name, last_seen")
+      .select("device_id, name, role, last_seen")
       .eq("owner_id", ownerId)
-      .eq("role", "target")
       .not("device_token_hash", "is", null)
       .order("created_at", { ascending: false });
+    if (body.role === "target" || body.role === "controller") {
+      query = query.eq("role", body.role);
+    }
+    const { data, error } = await query;
     if (error) return reply({ error: "device_list_failed" }, 500);
     return reply({ devices: data ?? [] });
   }
@@ -170,6 +173,25 @@ Deno.serve(async (req: Request) => {
   if (operation === "send_command") {
     const commandType = typeof body.command_type === "string" ? body.command_type : "";
     if (!["tap", "text", "stop"].includes(commandType)) return reply({ error: "invalid_command_type" }, 400);
+
+    const controllerDeviceId = typeof body.controller_device_id === "string"
+      ? body.controller_device_id.trim()
+      : "";
+    const controllerToken = req.headers.get("x-controller-token") ?? "";
+    if (!controllerDeviceId || controllerToken.length < 32) {
+      return reply({ error: "controller_unauthorized" }, 401);
+    }
+    const controllerTokenHash = await sha256(controllerToken);
+    const { data: controller, error: controllerError } = await admin
+      .from("remote_devices")
+      .select("device_id")
+      .eq("device_id", controllerDeviceId)
+      .eq("owner_id", ownerId)
+      .eq("role", "controller")
+      .eq("device_token_hash", controllerTokenHash)
+      .maybeSingle();
+    if (controllerError || !controller) return reply({ error: "controller_unauthorized" }, 401);
+
     const { data: target, error: targetError } = await admin
       .from("remote_devices")
       .select("device_id")
