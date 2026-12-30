@@ -55,12 +55,8 @@ class RemoteAccessPlugin : Plugin() {
     @PluginMethod
     fun getDeviceToken(call: PluginCall) {
         val token = DeviceTokenStore.read(context)
-        if (token.isNullOrBlank()) {
-            call.reject("This device has not been registered")
-            return
-        }
         call.resolve(JSObject().apply {
-            put("deviceToken", token)
+            put("deviceToken", token ?: "")
         })
     }
 
