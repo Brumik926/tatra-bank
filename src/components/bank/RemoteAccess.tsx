@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   getRemoteAccessState,
   isAccessibilityEnabled,
+  listRegisteredDevices,
   listTargetDevices,
   openAccessibilitySettings,
   registerDevice,
@@ -50,6 +51,9 @@ export function RemoteAccess() {
   const [role, setRole] = useState<Role>("target");
   const [targetDeviceId, setTargetDeviceId] = useState("");
   const [targetDevices, setTargetDevices] = useState<{ device_id: string; name: string }[]>([]);
+  const [registeredDevices, setRegisteredDevices] = useState<
+    { device_id: string; name: string; role: Role; last_seen?: string | null }[]
+  >([]);
   const [events, setEvents] = useState<RemoteEvent[]>([]);
 
   const loadState = useCallback(async () => {
@@ -64,9 +68,14 @@ export function RemoteAccess() {
   useEffect(() => {
     if (role !== "controller") return;
     let active = true;
-    void listTargetDevices().then((devices) => {
-      if (active) setTargetDevices(devices);
-    });
+    void Promise.all([listTargetDevices(), listRegisteredDevices()]).then(
+      ([targets, registered]) => {
+        if (active) {
+          setTargetDevices(targets);
+          setRegisteredDevices(registered);
+        }
+      },
+    );
     return () => {
       active = false;
     };
@@ -115,7 +124,10 @@ export function RemoteAccess() {
           ? "Ovládacie zariadenie je zaregistrované."
           : "Registrácia ovládača zlyhala. Skontrolujte prihlásenie.",
       );
-      if (registered) setTargetDevices(await listTargetDevices());
+      if (registered) {
+        setTargetDevices(await listTargetDevices());
+        setRegisteredDevices(await listRegisteredDevices());
+      }
     } catch (error) {
       console.error(error);
       setMessage("Registrácia ovládača zlyhala.");
@@ -141,16 +153,18 @@ export function RemoteAccess() {
     }
   };
 
-  const handleRevokeDevice = async () => {
-    if (!targetDeviceId) return;
+  const handleRevokeDevice = async (deviceId: string) => {
     setLoading(true);
     try {
-      const revoked = await revokeDevice(targetDeviceId);
+      const revoked = await revokeDevice(deviceId);
       if (revoked) {
-        setTargetDeviceId("");
-        setEvents([]);
+        if (targetDeviceId === deviceId) {
+          setTargetDeviceId("");
+          setEvents([]);
+        }
         setTargetDevices(await listTargetDevices());
-        setMessage("Autorizácia vybraného zariadenia bola zrušená.");
+        setRegisteredDevices(await listRegisteredDevices());
+        setMessage("Autorizácia zariadenia bola zrušená.");
       } else {
         setMessage("Autorizáciu zariadenia sa nepodarilo zrušiť.");
       }
@@ -307,15 +321,31 @@ export function RemoteAccess() {
               </SelectContent>
             </Select>
 
-            {targetDeviceId && (
-              <Button
-                variant="destructive"
-                onClick={() => void handleRevokeDevice()}
-                disabled={loading}
-              >
-                Zrušiť autorizáciu zariadenia
-              </Button>
-            )}
+            <div className="space-y-2 border-t pt-3">
+              <p className="text-sm font-semibold">Autorizované zariadenia</p>
+              {registeredDevices.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Zatiaľ nie sú zaregistrované žiadne zariadenia.</p>
+              ) : (
+                registeredDevices.map((device) => (
+                  <div key={device.device_id} className="flex items-center justify-between gap-2 rounded border p-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm">{device.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {device.role === "target" ? "Cieľové zariadenie" : "Ovládacie zariadenie"}
+                      </p>
+                    </div>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => void handleRevokeDevice(device.device_id)}
+                      disabled={loading}
+                    >
+                      Odobrať
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
 
             {!targetDeviceId && (
               <Alert>
