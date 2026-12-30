@@ -111,6 +111,23 @@ class RemoteAccessService : AccessibilityService() {
                 val y = (command["y"] as? Number)?.toFloat()
                 if (x == null || y == null) false else performTap(x, y)
             }
+            "long_press" -> {
+                val x = (command["x"] as? Number)?.toFloat()
+                val y = (command["y"] as? Number)?.toFloat()
+                val duration = (command["duration_ms"] as? Number)?.toLong() ?: 650L
+                if (x == null || y == null) false else performLongPress(x, y, duration)
+            }
+            "swipe" -> {
+                val x = (command["x"] as? Number)?.toFloat()
+                val y = (command["y"] as? Number)?.toFloat()
+                val endX = (command["end_x"] as? Number)?.toFloat()
+                val endY = (command["end_y"] as? Number)?.toFloat()
+                val duration = (command["duration_ms"] as? Number)?.toLong() ?: 350L
+                if (x == null || y == null || endX == null || endY == null) false
+                else performSwipe(x, y, endX, endY, duration)
+            }
+            "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
             "text" -> {
                 val text = command["text_value"] as? String
                 if (text == null) false else writeText(text)
@@ -169,6 +186,29 @@ class RemoteAccessService : AccessibilityService() {
             null,
             null,
         )
+    }
+
+    private fun performLongPress(x: Float, y: Float, durationMs: Long): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val duration = durationMs.coerceIn(550L, 2000L)
+        val stroke = GestureDescription.StrokeDescription(path, 0, duration)
+        return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+    }
+
+    private fun performSwipe(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long,
+    ): Boolean {
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(endX, endY)
+        }
+        val duration = durationMs.coerceIn(100L, 2000L)
+        val stroke = GestureDescription.StrokeDescription(path, 0, duration)
+        return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
     }
 
     private fun writeText(text: String): Boolean {
