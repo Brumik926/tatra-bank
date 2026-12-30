@@ -247,6 +247,13 @@ class MediaProjectionService : Service() {
     }
 
     override fun onDestroy() {
+        val deviceId = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ANDROID_ID,
+        )
+        if (!deviceId.isNullOrBlank()) {
+            RemoteEventSender.clearFrame(this, deviceId)
+        }
         imageReader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
         imageReader?.close()
