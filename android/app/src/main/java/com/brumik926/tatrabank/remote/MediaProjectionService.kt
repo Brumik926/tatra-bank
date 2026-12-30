@@ -66,6 +66,7 @@ class MediaProjectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (projection != null) return START_NOT_STICKY
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
             ?: Activity.RESULT_CANCELED
@@ -194,12 +195,17 @@ class MediaProjectionService : Service() {
             image.width,
             image.height,
         )
-        paddedBitmap.recycle()
+        if (croppedBitmap !== paddedBitmap) paddedBitmap.recycle()
 
         val output = ByteArrayOutputStream()
-        croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 35, output)
-        croppedBitmap.recycle()
-        return output.toByteArray()
+        try {
+            if (!croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 35, output)) {
+                throw IllegalStateException("Unable to encode screen frame as JPEG")
+            }
+            return output.toByteArray()
+        } finally {
+            croppedBitmap.recycle()
+        }
     }
 
     private fun createNotificationChannel() {
