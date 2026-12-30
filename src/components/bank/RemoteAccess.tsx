@@ -185,7 +185,11 @@ export function RemoteAccess() {
     setLoading(true);
     try {
       const stopped = await stopMediaProjection();
-      setMessage(stopped ? "Snímanie obrazovky bolo zastavené." : "Snímanie obrazovky nebolo aktívne.");
+      setMessage(
+        stopped
+          ? "Snímanie obrazovky bolo zastavené."
+          : "Snímanie obrazovky nebolo aktívne.",
+      );
     } catch (error) {
       console.error(error);
       setMessage("Snímanie obrazovky sa nepodarilo zastaviť.");
@@ -430,19 +434,15 @@ export function RemoteAccess() {
                         const offsetY = (rect.height - image.naturalHeight * scale) / 2;
                         const x = Math.round((event.clientX - rect.left - offsetX) / scale);
                         const y = Math.round((event.clientY - rect.top - offsetY) / scale);
-                        if (
-                          x >= 0 &&
-                          y >= 0 &&
-                          x < image.naturalWidth &&
-                          y < image.naturalHeight
-                        ) {
+                        if (x >= 0 && y >= 0 && x < image.naturalWidth && y < image.naturalHeight) {
                           void handleSendTap(x, y);
                         }
                       }}
                     />
                   ) : (
                     <p className="rounded border p-3 text-sm text-muted-foreground">
-                      Zatiaľ nie je dostupný snímok. Na cieľovom telefóne spustite zdieľanie obrazovky a potvrďte systémový dialóg Androidu.
+                      Zatiaľ nie je dostupný snímok. Na cieľovom telefóne spustite zdieľanie
+                      obrazovky a potvrďte systémový dialóg Androidu.
                     </p>
                   )}
                   {frameTimestamp && (
