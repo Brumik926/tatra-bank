@@ -10,7 +10,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   getRemoteAccessState,
@@ -43,9 +49,7 @@ export function RemoteAccess() {
   const [message, setMessage] = useState("");
   const [role, setRole] = useState<Role>("target");
   const [targetDeviceId, setTargetDeviceId] = useState("");
-  const [targetDevices, setTargetDevices] = useState<
-    { device_id: string; name: string }[]
-  >([]);
+  const [targetDevices, setTargetDevices] = useState<{ device_id: string; name: string }[]>([]);
   const [events, setEvents] = useState<RemoteEvent[]>([]);
 
   const loadState = useCallback(async () => {
@@ -186,9 +190,7 @@ export function RemoteAccess() {
       <Card>
         <CardHeader>
           <CardTitle>Režim zariadenia</CardTitle>
-          <CardDescription>
-            Vyberte, či toto zariadenie bude cieľ alebo ovládač.
-          </CardDescription>
+          <CardDescription>Vyberte, či toto zariadenie bude cieľ alebo ovládač.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <Select value={role} onValueChange={(value) => setRole(value as Role)}>
@@ -269,11 +271,7 @@ export function RemoteAccess() {
             >
               {loading ? "Načítavanie..." : "Zaregistrovať a overiť"}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => void openAccessibilitySettings()}
-              disabled={loading}
-            >
+            <Button size="sm" onClick={() => void openAccessibilitySettings()} disabled={loading}>
               Nastavenia Androidu
             </Button>
           </CardFooter>
@@ -321,25 +319,16 @@ export function RemoteAccess() {
 
             {!targetDeviceId && (
               <Alert>
-                <AlertDescription>
-                  Najprv vyberte cieľové zariadenie.
-                </AlertDescription>
+                <AlertDescription>Najprv vyberte cieľové zariadenie.</AlertDescription>
               </Alert>
             )}
 
             {targetDeviceId && (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={() => void handleSendTap(100, 100)}>
-                    Klik (100,100)
-                  </Button>
-                  <Button onClick={() => void handleSendTap(500, 500)}>
-                    Klik (500,500)
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => void handleSendText("Ahoj z ovládača")}
-                  >
+                  <Button onClick={() => void handleSendTap(100, 100)}>Klik (100,100)</Button>
+                  <Button onClick={() => void handleSendTap(500, 500)}>Klik (500,500)</Button>
+                  <Button variant="outline" onClick={() => void handleSendText("Ahoj z ovládača")}>
                     Poslať text
                   </Button>
                   <Button variant="destructive" onClick={() => void handleSendStop()}>
