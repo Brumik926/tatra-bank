@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
+  getLatestFrame,
   getRemoteAccessState,
   isAccessibilityEnabled,
   listRegisteredDevices,
@@ -28,6 +29,7 @@ import {
   revokeDevice,
   sendCommand,
   startMediaProjection,
+  stopMediaProjection,
   subscribeToEvents,
 } from "@/lib/remote";
 
@@ -55,6 +57,8 @@ export function RemoteAccess() {
     { device_id: string; name: string; role: Role; last_seen?: string | null }[]
   >([]);
   const [events, setEvents] = useState<RemoteEvent[]>([]);
+  const [frameUrl, setFrameUrl] = useState<string | null>(null);
+  const [frameTimestamp, setFrameTimestamp] = useState<string | null>(null);
 
   const loadState = useCallback(async () => {
     const currentState = await getRemoteAccessState();
@@ -86,6 +90,29 @@ export function RemoteAccess() {
     return subscribeToEvents(targetDeviceId, (event) => {
       setEvents((previous) => [event, ...previous].slice(0, 50));
     });
+  }, [targetDeviceId, role]);
+
+  useEffect(() => {
+    if (role !== "controller" || !targetDeviceId) {
+      setFrameUrl(null);
+      setFrameTimestamp(null);
+      return;
+    }
+
+    let active = true;
+    const pollFrame = async () => {
+      const frame = await getLatestFrame(targetDeviceId);
+      if (!active || !frame.url) return;
+      setFrameUrl(frame.url);
+      setFrameTimestamp(frame.capturedAt);
+    };
+
+    void pollFrame();
+    const timer = window.setInterval(() => void pollFrame(), 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [targetDeviceId, role]);
 
   const handleEnable = async () => {
@@ -139,15 +166,28 @@ export function RemoteAccess() {
   const handleStartProjection = async () => {
     setLoading(true);
     try {
-      const dialogOpened = await startMediaProjection();
+      const started = await startMediaProjection();
       setMessage(
-        dialogOpened
-          ? "Systémový dialóg súhlasu bol otvorený. Samotný prenos obrazovky ešte nie je implementovaný."
-          : "Systémový dialóg snímania obrazovky sa nepodarilo otvoriť.",
+        started
+          ? "Snímanie obrazovky je aktívne. Android zobrazuje trvalé upozornenie a prenos môžete kedykoľvek zastaviť."
+          : "Súhlas so snímaním nebol udelený alebo sa službu nepodarilo spustiť.",
       );
     } catch (error) {
       console.error(error);
       setMessage("Chyba pri otváraní systémového súhlasu.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStopProjection = async () => {
+    setLoading(true);
+    try {
+      const stopped = await stopMediaProjection();
+      setMessage(stopped ? "Snímanie obrazovky bolo zastavené." : "Snímanie obrazovky nebolo aktívne.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Snímanie obrazovky sa nepodarilo zastaviť.");
     } finally {
       setLoading(false);
     }
@@ -255,14 +295,24 @@ export function RemoteAccess() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm">Snímanie obrazovky</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleStartProjection}
-                disabled={!state.enabled || loading}
-              >
-                Vyžiadať súhlas
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleStartProjection()}
+                  disabled={!state.enabled || loading}
+                >
+                  Spustiť snímanie
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => void handleStopProjection()}
+                  disabled={loading}
+                >
+                  Zastaviť
+                </Button>
+              </div>
             </div>
             {message && (
               <div
