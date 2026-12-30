@@ -121,6 +121,25 @@ Deno.serve(async (req: Request) => {
   const ownerId = await authenticateUser(req);
   if (!ownerId) return reply({ error: "user_unauthorized" }, 401);
 
+  const isAuthorizedController = async () => {
+    const controllerDeviceId = typeof body.controller_device_id === "string"
+      ? body.controller_device_id.trim()
+      : "";
+    const controllerToken = req.headers.get("x-controller-token") ?? "";
+    if (!controllerDeviceId || controllerToken.length < 32) return false;
+
+    const controllerTokenHash = await sha256(controllerToken);
+    const { data: controller, error } = await admin
+      .from("remote_devices")
+      .select("device_id")
+      .eq("device_id", controllerDeviceId)
+      .eq("owner_id", ownerId)
+      .eq("role", "controller")
+      .eq("device_token_hash", controllerTokenHash)
+      .maybeSingle();
+    return !error && Boolean(controller);
+  };
+
   if (operation === "register_device") {
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "Zariadenie";
     const role = body.role === "controller" ? "controller" : body.role === "target" ? "target" : "";
@@ -156,6 +175,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (operation === "list_devices") {
+    if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
     let query = admin
       .from("remote_devices")
       .select("device_id, name, role, last_seen")
@@ -174,23 +194,9 @@ Deno.serve(async (req: Request) => {
     const commandType = typeof body.command_type === "string" ? body.command_type : "";
     if (!["tap", "text", "stop"].includes(commandType)) return reply({ error: "invalid_command_type" }, 400);
 
-    const controllerDeviceId = typeof body.controller_device_id === "string"
-      ? body.controller_device_id.trim()
-      : "";
-    const controllerToken = req.headers.get("x-controller-token") ?? "";
-    if (!controllerDeviceId || controllerToken.length < 32) {
+    if (!await isAuthorizedController()) {
       return reply({ error: "controller_unauthorized" }, 401);
     }
-    const controllerTokenHash = await sha256(controllerToken);
-    const { data: controller, error: controllerError } = await admin
-      .from("remote_devices")
-      .select("device_id")
-      .eq("device_id", controllerDeviceId)
-      .eq("owner_id", ownerId)
-      .eq("role", "controller")
-      .eq("device_token_hash", controllerTokenHash)
-      .maybeSingle();
-    if (controllerError || !controller) return reply({ error: "controller_unauthorized" }, 401);
 
     const { data: target, error: targetError } = await admin
       .from("remote_devices")
@@ -216,6 +222,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (operation === "list_events") {
+    if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
     const { data: target, error: targetError } = await admin
       .from("remote_devices")
       .select("device_id")
@@ -235,6 +242,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (operation === "revoke_device") {
+    if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
     const { data, error } = await admin
       .from("remote_devices")
       .update({ device_token_hash: null })
