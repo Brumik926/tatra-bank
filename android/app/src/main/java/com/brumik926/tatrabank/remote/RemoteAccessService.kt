@@ -39,6 +39,16 @@ class RemoteAccessService : AccessibilityService() {
     companion object {
         const val CHANNEL_ID = "com.brumik926.tatrabank.remote"
 
+        @Volatile
+        private var activeInstance: RemoteAccessService? = null
+
+        fun onDeviceTokenUpdated() {
+            activeInstance?.let { service ->
+                service.isMonitoring = true
+                service.startCommandPolling()
+            }
+        }
+
         fun isServiceEnabled(context: Context): Boolean {
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
                 ?: return false
@@ -55,6 +65,7 @@ class RemoteAccessService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        activeInstance = this
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
         isMonitoring = true
@@ -73,6 +84,9 @@ class RemoteAccessService : AccessibilityService() {
             ?: "android_device"
 
     private fun startCommandPolling() {
+        if (commandPollingRunnable != null || !isMonitoring || DeviceTokenStore.read(this).isNullOrBlank()) {
+            return
+        }
         commandPollingRunnable = object : Runnable {
             override fun run() {
                 if (!isMonitoring) return
@@ -101,6 +115,7 @@ class RemoteAccessService : AccessibilityService() {
             }
             "stop" -> {
                 isMonitoring = false
+                commandPollingRunnable = null
                 handler.removeCallbacksAndMessages(null)
                 stopService(Intent(this, MediaProjectionService::class.java))
                 showNotification("Vzdialený prístup", "Vzdialené ovládanie bolo zastavené")
@@ -138,6 +153,7 @@ class RemoteAccessService : AccessibilityService() {
         isMonitoring = false
         handler.removeCallbacksAndMessages(null)
         if (::notificationManager.isInitialized) notificationManager.cancel(1)
+        if (activeInstance === this) activeInstance = null
         super.onDestroy()
     }
 
