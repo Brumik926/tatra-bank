@@ -151,13 +151,11 @@ class RemoteAccessService : AccessibilityService() {
         isMonitoring = false
         handler.removeCallbacksAndMessages(null)
         commandPollingRunnable = null
-        stopService(Intent(this, MediaProjectionService::class.java))
     }
 
     override fun onDestroy() {
         isMonitoring = false
         handler.removeCallbacksAndMessages(null)
-        stopService(Intent(this, MediaProjectionService::class.java))
         if (::notificationManager.isInitialized) notificationManager.cancel(1)
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
