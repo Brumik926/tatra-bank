@@ -56,6 +56,12 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- Screen sharing is started only after Android grants MediaProjection consent. -->
+        <service
+            android:name=".remote.MediaProjectionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
         <!-- MediaProjection receiver -->
         <receiver
             android:name=".remote.MediaProjectionReceiver"

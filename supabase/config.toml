@@ -1,1 +1,4 @@
 project_id = "uilcfayxlvchfemeougi"
+
+[functions.remote-access]
+verify_jwt = false
