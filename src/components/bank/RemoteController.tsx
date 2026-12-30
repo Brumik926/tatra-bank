@@ -84,7 +84,7 @@ export function RemoteController() {
       }
     };
     void poll();
-    const timer = window.setInterval(() => void poll(), 900);
+    const timer = window.setInterval(() => void poll(), 500);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -150,7 +150,8 @@ export function RemoteController() {
     const end = imagePoint(event);
     pointerStart.current = null;
     if (!start || !end) return;
-    if (end.x < 0 || end.y < 0 || end.x >= imageRef.current!.naturalWidth || end.y >= imageRef.current!.naturalHeight) return;
+    const image = imageRef.current;
+    if (!image || end.x < 0 || end.y < 0 || end.x >= image.naturalWidth || end.y >= image.naturalHeight) return;
     const duration = Date.now() - start.time;
     const distance = Math.hypot(end.x - start.x, end.y - start.y);
     if (duration >= 550 && distance < 24) {
