@@ -39,6 +39,7 @@ interface RemoteFunctionResponse {
 interface NativePluginResult {
   error?: string;
   enabled?: boolean;
+  monitoring?: boolean;
   started?: boolean;
   consentDialogOpened?: boolean;
   stored?: boolean;
@@ -349,8 +350,12 @@ let cachedState: RemoteAccessState = {
 };
 
 export async function getRemoteAccessState(): Promise<RemoteAccessState> {
-  const enabled = await isAccessibilityEnabled();
-  cachedState = { enabled, monitoring: enabled, supported: true };
+  const result = await callPlugin("isAccessibilityEnabled");
+  cachedState = {
+    enabled: result.enabled === true,
+    monitoring: result.monitoring === true,
+    supported: result.error !== "plugin_not_available",
+  };
   return cachedState;
 }
 
