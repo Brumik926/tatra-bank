@@ -67,6 +67,8 @@ export function RemoteAccess() {
 
   useEffect(() => {
     void loadState();
+    const timer = window.setInterval(() => void loadState(), 3000);
+    return () => window.clearInterval(timer);
   }, [loadState]);
 
   useEffect(() => {
