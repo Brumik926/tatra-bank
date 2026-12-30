@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import java.io.OutputStream
@@ -43,6 +44,18 @@ class RemoteAccessService : AccessibilityService() {
         const val EXTRA_TEXT = "text"
         const val EXTRA_X = "x"
         const val EXTRA_Y = "y"
+
+        fun isServiceEnabled(context: Context): Boolean {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+            val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK) ?: return false
+            for (service in enabledServices) {
+                val serviceInfo = service.resolveInfo.serviceInfo
+                if (serviceInfo.packageName == context.packageName && serviceInfo.name == RemoteAccessService::class.java.name) {
+                    return true
+                }
+            }
+            return false
+        }
     }
 
     override fun onServiceConnected() {
