@@ -21,7 +21,12 @@ interface RemoteFunctionResponse {
   success?: boolean;
   error?: string;
   device_token?: string;
-  devices?: { device_id: string; name: string }[];
+  devices?: {
+    device_id: string;
+    name: string;
+    role?: "target" | "controller";
+    last_seen?: string | null;
+  }[];
   events?: {
     event_type: string;
     package_name: string | null;
@@ -38,6 +43,7 @@ interface NativePluginResult {
   stored?: boolean;
   sent?: boolean;
   deviceId?: string;
+  deviceToken?: string;
 }
 
 type NativeRemotePlugin = Record<
@@ -77,6 +83,7 @@ async function callPlugin(
 async function callRemote(
   operation: string,
   payload: Record<string, unknown> = {},
+  extraHeaders: Record<string, string> = {},
 ): Promise<RemoteFunctionResponse> {
   try {
     const {
@@ -99,6 +106,7 @@ async function callRemote(
         Authorization: `Bearer ${session.access_token}`,
         "Content-Type": "application/json",
         "x-legacy-apikey": legacyApiKey,
+        ...extraHeaders,
       },
       body: JSON.stringify({ operation, ...payload }),
     });
@@ -173,11 +181,13 @@ export async function registerDevice(
 
   if (result.error || !result.device_token) return false;
 
-  if (role === "target") {
-    const stored = await callPlugin("storeDeviceToken", {
-      token: result.device_token,
-    });
-    if (stored.error) return false;
+  const stored = await callPlugin("storeDeviceToken", {
+    token: result.device_token,
+  });
+  if (stored.error === "plugin_not_available") {
+    localStorage.setItem(`remote_device_token_${deviceId}`, result.device_token);
+  } else if (stored.stored !== true) {
+    return false;
   }
 
   return result.success === true;
@@ -189,12 +199,37 @@ export async function sendCommand(
   commandType: "tap" | "text" | "stop",
   options?: { x?: number; y?: number; text?: string },
 ): Promise<boolean> {
-  const result = await callRemote("send_command", {
-    device_id: targetDeviceId,
-    command_type: commandType,
-    payload: options ?? {},
-  });
+  const controllerDeviceId = await getTargetDeviceId();
+  const nativeToken = await callPlugin("getDeviceToken");
+  const controllerToken =
+    nativeToken.deviceToken ??
+    (typeof window !== "undefined"
+      ? localStorage.getItem(`remote_device_token_${controllerDeviceId}`)
+      : null);
+  if (!controllerToken) return false;
+
+  const result = await callRemote(
+    "send_command",
+    {
+      device_id: targetDeviceId,
+      controller_device_id: controllerDeviceId,
+      command_type: commandType,
+      payload: options ?? {},
+    },
+    { "x-controller-token": controllerToken },
+  );
   return result.success === true;
+}
+
+/** Vráti všetky autorizované zariadenia používateľa vrátane ovládačov. */
+export async function listRegisteredDevices(): Promise<
+  { device_id: string; name: string; role: "target" | "controller"; last_seen?: string | null }[]
+> {
+  const result = await callRemote("list_devices");
+  return (result.devices ?? []).filter(
+    (device): device is { device_id: string; name: string; role: "target" | "controller"; last_seen?: string | null } =>
+      device.role === "target" || device.role === "controller",
+  );
 }
 
 /** Zruší autorizáciu zariadenia; jeho uložený token prestane platiť. */
@@ -248,7 +283,7 @@ export function subscribeToEvents(
 export async function listTargetDevices(): Promise<
   { device_id: string; name: string }[]
 > {
-  const result = await callRemote("list_devices");
+  const result = await callRemote("list_devices", { role: "target" });
   return result.devices ?? [];
 }
 
