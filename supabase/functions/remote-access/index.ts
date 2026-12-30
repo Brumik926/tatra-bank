@@ -71,7 +71,10 @@ Deno.serve(async (req: Request) => {
 
   const operation = typeof body.operation === "string" ? body.operation : "";
   const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
-  if (!deviceId || deviceId.length > 128) return reply({ error: "invalid_device_id" }, 400);
+  // list_devices addresses the authenticated account, not an individual device.
+  if (operation !== "list_devices" && (!deviceId || deviceId.length > 128)) {
+    return reply({ error: "invalid_device_id" }, 400);
+  }
 
   if (["poll_commands", "push_event", "mark_command_done", "upload_frame", "clear_frame"].includes(operation)) {
     const rawToken = req.headers.get("x-device-token") ?? "";
