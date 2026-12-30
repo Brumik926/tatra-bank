@@ -3,10 +3,10 @@ import { ArrowDown, ArrowLeft, ArrowUp, Home, RefreshCw, ShieldCheck } from "luc
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  getLatestFrame,
-  listTargetDevices,
-  registerDevice,
-  sendCommand,
+  getWebLatestFrame,
+  listWebTargetDevices,
+  registerWebController,
+  sendWebCommand,
 } from "@/lib/remote";
 
 type TargetDevice = { device_id: string; name: string };
@@ -31,7 +31,7 @@ export function RemoteController() {
   );
 
   const refreshDevices = useCallback(async () => {
-    const list = await listTargetDevices();
+    const list = await listWebTargetDevices();
     setDevices(list);
     setRegistered(true);
     setTargetId((current) => current && list.some((item) => item.device_id === current)
@@ -42,7 +42,7 @@ export function RemoteController() {
 
   useEffect(() => {
     let active = true;
-    void listTargetDevices().then((list) => {
+    void listWebTargetDevices().then((list) => {
       if (!active) return;
       if (list.length > 0) {
         setRegistered(true);
@@ -70,7 +70,7 @@ export function RemoteController() {
       if (inFlight) return;
       inFlight = true;
       try {
-        const frame = await getLatestFrame(targetId);
+        const frame = await getWebLatestFrame(targetId);
         if (!active) return;
         setFrameUrl(frame.url);
         setFrameAt(frame.capturedAt);
@@ -95,7 +95,7 @@ export function RemoteController() {
     setRegistering(true);
     setMessage("Registrujem tento prehliadač…");
     try {
-      const result = await registerDevice("controller", "Webový ovládač");
+      const result = await registerWebController();
       if (!result.success) {
         setMessage(result.error === "device_belongs_to_another_account"
           ? "Tento identifikátor prehliadača patrí inému účtu. Skúste súkromné okno alebo iný prehliadač."
@@ -119,7 +119,7 @@ export function RemoteController() {
     if (!targetId) return;
     setBusy(true);
     try {
-      const ok = await sendCommand(targetId, command, payload);
+      const ok = await sendWebCommand(targetId, command, payload);
       setMessage(ok ? "Príkaz bol odoslaný cieľovému zariadeniu." : "Príkaz sa nepodarilo odoslať. Overte pripojenie a registráciu.");
     } catch {
       setMessage("Príkaz sa nepodarilo odoslať.");
