@@ -287,27 +287,22 @@ object RemoteEventSender {
     }
 
     private fun parseCommandsJson(json: String): List<Map<String, Any?>> {
-        if (json.trim().isEmpty() || json.trim() == "[]") return emptyList()
-        val content = json.trim()
-        if (content.startsWith("[") && content.endsWith("]")) {
-            val inner = content.substring(1, content.length - 1)
-            val items = inner.split("},".toRegex()).map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .map { objStr ->
-                    val obj = objStr.replace("{", "").replace("}", "")
-                    val map = mutableMapOf<String, Any?>()
-                    obj.split(",").forEach { pair ->
-                        val parts = pair.split(":".toRegex(), 2)
-                        if (parts.size == 2) {
-                            val key = parts[0].trim().replace("\"", "")
-                            val value = parts[1].trim().replace("\"", "")
-                            map[key] = try { value.toInt() } catch (_: NumberFormatException) { value }
-                        }
-                    }
-                    map
-                }
-            return items
+        if (json.isBlank()) return emptyList()
+        return try {
+            val array = org.json.JSONArray(json)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                mapOf(
+                    "id" to item.optString("id").takeIf { it.isNotBlank() },
+                    "command_type" to item.optString("command_type").takeIf { it.isNotBlank() },
+                    "x" to if (item.isNull("x")) null else item.optDouble("x"),
+                    "y" to if (item.isNull("y")) null else item.optDouble("y"),
+                    "text_value" to if (item.isNull("text_value")) null else item.optString("text_value")
+                )
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
         }
-        return emptyList()
     }
 }
