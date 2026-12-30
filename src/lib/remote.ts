@@ -408,3 +408,108 @@ export async function getRemoteAccessState(): Promise<RemoteAccessState> {
 }
 
 export { cachedState };
+
+
+/**
+ * Samostatná identita webového ovládača. Nikdy nepoužíva natívne ID ani
+ * token uložený v Xiaomi/Capacitor plugine, aby neprepísala existujúcu registráciu.
+ */
+function getWebControllerDeviceId(): string {
+  if (typeof window === "undefined") return "";
+  let id = localStorage.getItem("remote_web_controller_device_id");
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem("remote_web_controller_device_id", id);
+  }
+  return id;
+}
+
+async function getWebControllerCredentials(): Promise<{ deviceId: string; token: string } | null> {
+  if (typeof window === "undefined") return null;
+  const deviceId = getWebControllerDeviceId();
+  const token = localStorage.getItem(`remote_web_controller_token_${deviceId}`);
+  return token ? { deviceId, token } : null;
+}
+
+/** Zaregistruje iba tento prehliadač ako samostatný ovládač. */
+export async function registerWebController(): Promise<DeviceRegistrationResult> {
+  const deviceId = getWebControllerDeviceId();
+  if (!deviceId) return { success: false, error: "device_id_unavailable" };
+  const result = await callRemote("register_device", {
+    device_id: deviceId,
+    name: "Webový ovládač",
+    role: "controller",
+  });
+  if (result.error) {
+    return { success: false, error: result.error, httpStatus: result.httpStatus };
+  }
+  if (result.success !== true || !result.device_token) {
+    return { success: false, error: "registration_response_incomplete" };
+  }
+  try {
+    localStorage.setItem(`remote_web_controller_token_${deviceId}`, result.device_token);
+  } catch {
+    return { success: false, error: "token_storage_failed" };
+  }
+  return { success: true };
+}
+
+/** Načíta cieľové zariadenia cez samostatný token webového ovládača. */
+export async function listWebTargetDevices(): Promise<{ device_id: string; name: string }[]> {
+  const controller = await getWebControllerCredentials();
+  if (!controller) return [];
+  const result = await callRemote(
+    "list_devices",
+    { role: "target", controller_device_id: controller.deviceId },
+    { "x-controller-token": controller.token },
+  );
+  return result.devices ?? [];
+}
+
+/** Pošle príkaz z webového ovládača bez použitia natívneho tokenu telefónu. */
+export async function sendWebCommand(
+  targetDeviceId: string,
+  commandType: "tap" | "long_press" | "swipe" | "text" | "back" | "home",
+  payload?: {
+    x?: number;
+    y?: number;
+    end_x?: number;
+    end_y?: number;
+    duration_ms?: number;
+    text?: string;
+  },
+): Promise<boolean> {
+  const controller = await getWebControllerCredentials();
+  if (!controller) return false;
+  const result = await callRemote(
+    "send_command",
+    {
+      device_id: targetDeviceId,
+      controller_device_id: controller.deviceId,
+      command_type: commandType,
+      payload: payload ?? {},
+    },
+    { "x-controller-token": controller.token },
+  );
+  return result.success === true;
+}
+
+/** Získa živý snímok pre webový ovládač. */
+export async function getWebLatestFrame(targetDeviceId: string): Promise<{
+  url: string | null;
+  capturedAt: string | null;
+}> {
+  const controller = await getWebControllerCredentials();
+  if (!controller) return { url: null, capturedAt: null };
+  const result = await callRemote(
+    "get_frame",
+    { device_id: targetDeviceId, controller_device_id: controller.deviceId },
+    { "x-controller-token": controller.token },
+  );
+  const capturedAt = result.captured_at ?? null;
+  const frameUrl = result.frame_url ?? null;
+  const cacheBustedUrl = frameUrl && capturedAt
+    ? `${frameUrl}${frameUrl.includes("?") ? "&" : "?"}frame=${encodeURIComponent(capturedAt)}`
+    : frameUrl;
+  return { url: cacheBustedUrl, capturedAt };
+}
