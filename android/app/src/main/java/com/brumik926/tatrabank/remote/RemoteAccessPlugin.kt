@@ -20,6 +20,18 @@ class RemoteAccessPlugin : Plugin() {
     private val REQUEST_CODE_MEDIA_PROJECTION = 1001
 
     @PluginMethod()
+    fun getDeviceId(call: PluginCall) {
+        val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        if (deviceId.isNullOrBlank()) {
+            call.reject("Android device ID is unavailable")
+            return
+        }
+        call.resolve(JSObject().apply {
+            put("deviceId", deviceId)
+        })
+    }
+
+    @PluginMethod()
     fun isAccessibilityEnabled(call: PluginCall) {
         val appContext = context.applicationContext
         val enabled = RemoteAccessService.isServiceEnabled(appContext)
@@ -58,7 +70,7 @@ class RemoteAccessPlugin : Plugin() {
         val packageName = call.getString("packageName") ?: ""
         val text = call.getString("text") ?: ""
 
-        RemoteEventSender.sendEvent(eventType, packageName, text)
+        RemoteEventSender.sendEvent(Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "android_device", eventType, packageName, text)
 
         call.resolve(JSObject().apply {
             put("sent", true)
