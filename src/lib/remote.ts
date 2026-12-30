@@ -229,11 +229,13 @@ async function getControllerCredentials(): Promise<{
 } | null> {
   const deviceId = await getTargetDeviceId();
   const nativeToken = await callPlugin("getDeviceToken");
+  const nativeTokenValue = nativeToken.deviceToken;
   const token =
-    nativeToken.deviceToken ??
-    (typeof window !== "undefined"
-      ? sessionStorage.getItem(`remote_device_token_${deviceId}`)
-      : null);
+    typeof nativeTokenValue === "string" && nativeTokenValue.length > 0
+      ? nativeTokenValue
+      : typeof window !== "undefined"
+        ? sessionStorage.getItem(`remote_device_token_${deviceId}`)
+        : null;
   return token ? { deviceId, token } : null;
 }
 
