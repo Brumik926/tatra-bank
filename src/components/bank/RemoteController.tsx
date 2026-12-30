@@ -104,7 +104,7 @@ export function RemoteController() {
       }
       setRegistered(true);
       await refreshDevices();
-      setMessage("Prehliadač je bezpečne zaregistrovaný ako ovládač.");
+      setMessage("Prehliadač je zaregistrovaný ako samostatný ovládač.");
     } catch {
       setMessage("Registrácia sa nepodarila. Skontrolujte internetové pripojenie a prihlásenie.");
     } finally {
