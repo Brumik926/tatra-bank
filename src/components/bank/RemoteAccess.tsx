@@ -1,74 +1,119 @@
-import { useState, useEffect, useCallback } from "react";
-import { ShieldAlert, MousePointer2, Cpu } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCallback, useEffect, useState } from "react";
+import { Cpu, MousePointer2, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
-  isAccessibilityEnabled,
-  openAccessibilitySettings,
-  startMediaProjection,
   getRemoteAccessState,
-} from "@/lib/remote";
-import {
+  isAccessibilityEnabled,
+  listTargetDevices,
+  openAccessibilitySettings,
   registerDevice,
   sendCommand,
+  startMediaProjection,
   subscribeToEvents,
-  listTargetDevices,
 } from "@/lib/remote";
 
-type Role = 'target' | 'controller';
+type Role = "target" | "controller";
+
+type RemoteEvent = {
+  event_type: string;
+  package_name: string | null;
+  text: string | null;
+  created_at: string;
+};
 
 export function RemoteAccess() {
-  const [state, setState] = useState<{ enabled: boolean; monitoring: boolean; supported: boolean }>({ enabled: false, monitoring: false, supported: false });
+  const [state, setState] = useState({
+    enabled: false,
+    monitoring: false,
+    supported: false,
+  });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [role, setRole] = useState<Role>('target');
+  const [role, setRole] = useState<Role>("target");
   const [targetDeviceId, setTargetDeviceId] = useState("");
-  const [targetDevices, setTargetDevices] = useState<{ device_id: string; name: string }[]>([]);
-  const [events, setEvents] = useState<{ event_type: string; package_name: string | null; text: string | null; created_at: string }[]>([]);
+  const [targetDevices, setTargetDevices] = useState<
+    { device_id: string; name: string }[]
+  >([]);
+  const [events, setEvents] = useState<RemoteEvent[]>([]);
 
   const loadState = useCallback(async () => {
-    const s = await getRemoteAccessState();
-    setState(s);
+    const currentState = await getRemoteAccessState();
+    setState(currentState);
   }, []);
 
   useEffect(() => {
-    loadState();
+    void loadState();
   }, [loadState]);
 
   useEffect(() => {
-    if (role === 'controller') {
-      listTargetDevices().then(setTargetDevices);
-    }
+    if (role !== "controller") return;
+    let active = true;
+    void listTargetDevices().then((devices) => {
+      if (active) setTargetDevices(devices);
+    });
+    return () => {
+      active = false;
+    };
   }, [role]);
 
   useEffect(() => {
-    if (role === 'controller' && targetDeviceId) {
-      const unsubscribe = subscribeToEvents(targetDeviceId, (ev) => {
-        setEvents((prev) => [ev, ...prev].slice(0, 50));
-      });
-      return unsubscribe;
-    }
+    if (role !== "controller" || !targetDeviceId) return;
+    return subscribeToEvents(targetDeviceId, (event) => {
+      setEvents((previous) => [event, ...previous].slice(0, 50));
+    });
   }, [targetDeviceId, role]);
 
   const handleEnable = async () => {
     setLoading(true);
     try {
+      const registered = await registerDevice("target", "Môj cieľ");
+      if (!registered) {
+        setMessage("Registrácia zariadenia zlyhala. Skontrolujte prihlásenie.");
+        return;
+      }
+
       const enabled = await isAccessibilityEnabled();
       if (!enabled) {
         await openAccessibilitySettings();
-        setMessage("Povolte službu 'Vzdialený prístup' v nastaveniach Androidu.");
+        setMessage(
+          "Zariadenie je zaregistrované. Povoľte službu Vzdialený prístup v nastaveniach Androidu.",
+        );
       } else {
-        const s = await getRemoteAccessState();
-        setState(s);
-        setMessage("Accessibility Service je aktívny.");
+        await loadState();
+        setMessage("Zariadenie je zaregistrované a služba prístupnosti je aktívna.");
       }
-      await registerDevice(role, role === 'target' ? 'Môj cieľ' : 'Môj ovládač');
-    } catch (e) {
-      setMessage("Chyba pri overovaní prístupnosti.");
-      console.error(e);
+    } catch (error) {
+      console.error(error);
+      setMessage("Chyba pri registrácii alebo overovaní prístupnosti.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegisterController = async () => {
+    setLoading(true);
+    try {
+      const registered = await registerDevice("controller", "Môj ovládač");
+      setMessage(
+        registered
+          ? "Ovládacie zariadenie je zaregistrované."
+          : "Registrácia ovládača zlyhala. Skontrolujte prihlásenie.",
+      );
+      if (registered) setTargetDevices(await listTargetDevices());
+    } catch (error) {
+      console.error(error);
+      setMessage("Registrácia ovládača zlyhala.");
     } finally {
       setLoading(false);
     }
@@ -77,11 +122,15 @@ export function RemoteAccess() {
   const handleStartProjection = async () => {
     setLoading(true);
     try {
-      const started = await startMediaProjection();
-      setMessage(started ? "MediaProjection: obrazovka sa sníma." : "MediaProjection nebol spustený.");
-    } catch (e) {
-      setMessage("Chyba pri spúšťaní MediaProjection.");
-      console.error(e);
+      const dialogOpened = await startMediaProjection();
+      setMessage(
+        dialogOpened
+          ? "Systémový dialóg súhlasu bol otvorený. Samotný prenos obrazovky ešte nie je implementovaný."
+          : "Systémový dialóg snímania obrazovky sa nepodarilo otvoriť.",
+      );
+    } catch (error) {
+      console.error(error);
+      setMessage("Chyba pri otváraní systémového súhlasu.");
     } finally {
       setLoading(false);
     }
@@ -89,20 +138,20 @@ export function RemoteAccess() {
 
   const handleSendTap = async (x: number, y: number) => {
     if (!targetDeviceId) return;
-    await sendCommand(targetDeviceId, 'tap', { x, y });
-    setMessage(`Poslaný klik na (${x}, ${y})`);
+    const sent = await sendCommand(targetDeviceId, "tap", { x, y });
+    setMessage(sent ? `Poslaný klik na (${x}, ${y}).` : "Príkaz sa nepodarilo odoslať.");
   };
 
   const handleSendText = async (text: string) => {
     if (!targetDeviceId) return;
-    await sendCommand(targetDeviceId, 'text', { text });
-    setMessage(`Poslaný text: ${text}`);
+    const sent = await sendCommand(targetDeviceId, "text", { text });
+    setMessage(sent ? "Text bol odoslaný." : "Text sa nepodarilo odoslať.");
   };
 
   const handleSendStop = async () => {
     if (!targetDeviceId) return;
-    await sendCommand(targetDeviceId, 'stop');
-    setMessage("Poslaný príkaz STOP");
+    const sent = await sendCommand(targetDeviceId, "stop");
+    setMessage(sent ? "Príkaz STOP bol odoslaný." : "Príkaz STOP sa nepodarilo odoslať.");
   };
 
   return (
@@ -115,86 +164,176 @@ export function RemoteAccess() {
       <Card>
         <CardHeader>
           <CardTitle>Režim zariadenia</CardTitle>
-          <CardDescription>Vyberte, či toto zariadenie bude cieľ (ovládané) alebo ovládač.</CardDescription>
+          <CardDescription>
+            Vyberte, či toto zariadenie bude cieľ alebo ovládač.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Select value={role} onValueChange={(v) => setRole(v as Role)}>
+          <Select value={role} onValueChange={(value) => setRole(value as Role)}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Vyberte režim" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="target"><Cpu className="mr-2 h-4 w-4" /> Cieľ (target) – beží Accessibility Service</SelectItem>
-              <SelectItem value="controller"><MousePointer2 className="mr-2 h-4 w-4" /> Ovládač (controller) – posiela príkazy</SelectItem>
+              <SelectItem value="target">
+                <Cpu className="mr-2 h-4 w-4" />
+                Cieľ – ovládané zariadenie
+              </SelectItem>
+              <SelectItem value="controller">
+                <MousePointer2 className="mr-2 h-4 w-4" />
+                Ovládač – posiela príkazy
+              </SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
       </Card>
 
-      {role === 'target' && (
+      {role === "target" && (
         <Card>
           <CardHeader>
             <CardTitle>Cieľové zariadenie</CardTitle>
-            <CardDescription>Povolte Accessibility Service a MediaProjection na snímanie obrazovky.</CardDescription>
+            <CardDescription>
+              Zaregistrujte telefón a povoľte službu prístupnosti v Androide.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm">Accessibility Service</span>
-              <Switch checked={state.enabled} onCheckedChange={() => handleEnable()} disabled={loading} />
+              <Switch
+                checked={state.enabled}
+                onCheckedChange={(checked) => {
+                  if (checked) {
+                    void handleEnable();
+                  } else {
+                    void openAccessibilitySettings();
+                    setMessage("Službu vypnite v nastaveniach prístupnosti Androidu.");
+                  }
+                }}
+                disabled={loading}
+              />
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span>Zber udalostí cez prístupnosť</span>
+              <span>{state.monitoring ? "Aktívny" : "Neaktívny"}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm">Monitorovanie obrazovky</span>
-              <Switch checked={state.monitoring} onCheckedChange={() => {}} disabled={!state.enabled || loading} />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">MediaProjection (snímanie)</span>
-              <Button variant="outline" size="sm" onClick={handleStartProjection} disabled={!state.enabled || loading}>
-                Spustiť
+              <span className="text-sm">Snímanie obrazovky</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStartProjection}
+                disabled={!state.enabled || loading}
+              >
+                Vyžiadať súhlas
               </Button>
             </div>
-            {message && <div className={`text-sm rounded p-2 ${message.includes("Chyba") ? "bg-red-500/10 text-red-700 border border-red-500/30" : "bg-green-500/10 text-green-700 border border-green-500/30"}`}>{message}</div>}
+            {message && (
+              <div
+                className={`rounded border p-2 text-sm ${
+                  message.includes("zlyhala") || message.includes("nepodarilo")
+                    ? "border-red-500/30 bg-red-500/10 text-red-700"
+                    : "border-green-500/30 bg-green-500/10 text-green-700"
+                }`}
+              >
+                {message}
+              </div>
+            )}
           </CardContent>
           <CardFooter className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleEnable} disabled={loading}>{loading ? "Načítavanie..." : "Overiť stav"}</Button>
-            <Button size="sm" onClick={openAccessibilitySettings} disabled={loading}>Otvoriť nastavenia Androidu</Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleEnable()}
+              disabled={loading}
+            >
+              {loading ? "Načítavanie..." : "Zaregistrovať a overiť"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => void openAccessibilitySettings()}
+              disabled={loading}
+            >
+              Nastavenia Androidu
+            </Button>
           </CardFooter>
         </Card>
       )}
 
-      {role === 'controller' && (
+      {role === "controller" && (
         <Card>
           <CardHeader>
             <CardTitle>Ovládacie zariadenie</CardTitle>
-            <CardDescription>Vyberte cieľové zariadenie a posielajte príkazy.</CardDescription>
+            <CardDescription>
+              Zaregistrujte toto zariadenie a vyberte cieľ, ktorý patrí k vášmu účtu.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <Button
+              variant="outline"
+              onClick={() => void handleRegisterController()}
+              disabled={loading}
+            >
+              Zaregistrovať ovládač
+            </Button>
             <Select value={targetDeviceId} onValueChange={setTargetDeviceId}>
-              <SelectTrigger className="w-full"><SelectValue placeholder="Vyberte cieľové zariadenie" /></SelectTrigger>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Vyberte cieľové zariadenie" />
+              </SelectTrigger>
               <SelectContent>
-                {targetDevices.map(d => <SelectItem key={d.device_id} value={d.device_id}>{d.name} ({d.device_id.slice(0,8)}…)</SelectItem>)}
+                {targetDevices.map((device) => (
+                  <SelectItem key={device.device_id} value={device.device_id}>
+                    {device.name} ({device.device_id.slice(0, 8)}…)
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
-            {!targetDeviceId && <Alert><AlertDescription>Najprv vyberte cieľové zariadenie.</AlertDescription></Alert>}
+            {!targetDeviceId && (
+              <Alert>
+                <AlertDescription>
+                  Najprv vyberte cieľové zariadenie.
+                </AlertDescription>
+              </Alert>
+            )}
 
             {targetDeviceId && (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={() => handleSendTap(100, 100)}>Klik (100,100)</Button>
-                  <Button onClick={() => handleSendTap(500, 500)}>Klik (500,500)</Button>
-                  <Button variant="outline" onClick={() => handleSendText("Ahoj z ovládača")}>Poslať text</Button>
-                  <Button variant="destructive" onClick={handleSendStop}>STOP</Button>
+                  <Button onClick={() => void handleSendTap(100, 100)}>
+                    Klik (100,100)
+                  </Button>
+                  <Button onClick={() => void handleSendTap(500, 500)}>
+                    Klik (500,500)
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => void handleSendText("Ahoj z ovládača")}
+                  >
+                    Poslať text
+                  </Button>
+                  <Button variant="destructive" onClick={() => void handleSendStop()}>
+                    STOP
+                  </Button>
                 </div>
 
-                <div className="max-h-60 overflow-auto border rounded p-2 text-xs font-mono bg-muted/50">
-                  {events.length === 0 ? <span className="text-muted-foreground">Žiadne udalosti…</span> : events.map((e, i) => (
-                    <div key={i} className="border-b py-1">
-                      <span className="font-bold">{e.event_type}</span> | {e.package_name} | {e.text}
-                      <br /><span className="text-muted-foreground">{e.created_at}</span>
-                    </div>
-                  ))}
+                <div className="max-h-60 overflow-auto rounded border bg-muted/50 p-2 font-mono text-xs">
+                  {events.length === 0 ? (
+                    <span className="text-muted-foreground">Žiadne udalosti…</span>
+                  ) : (
+                    events.map((event, index) => (
+                      <div key={`${event.created_at}-${index}`} className="border-b py-1">
+                        <span className="font-bold">{event.event_type}</span>
+                        {" | "}
+                        {event.package_name}
+                        {" | "}
+                        {event.text}
+                        <div className="text-muted-foreground">{event.created_at}</div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}
+            {message && <p className="text-sm text-muted-foreground">{message}</p>}
           </CardContent>
         </Card>
       )}
