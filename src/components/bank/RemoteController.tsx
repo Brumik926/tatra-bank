@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Home, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Home, RefreshCw, ShieldCheck, StopCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -113,7 +113,7 @@ export function RemoteController() {
   };
 
   const send = async (
-    command: "tap" | "long_press" | "swipe" | "back" | "home" | "text",
+    command: "tap" | "long_press" | "swipe" | "back" | "home" | "text" | "stop",
     payload?: { x?: number; y?: number; end_x?: number; end_y?: number; duration_ms?: number; text?: string },
   ) => {
     if (!targetId) return;
@@ -150,6 +150,7 @@ export function RemoteController() {
     const end = imagePoint(event);
     pointerStart.current = null;
     if (!start || !end) return;
+    if (end.x < 0 || end.y < 0 || end.x >= imageRef.current!.naturalWidth || end.y >= imageRef.current!.naturalHeight) return;
     const duration = Date.now() - start.time;
     const distance = Math.hypot(end.x - start.x, end.y - start.y);
     if (duration >= 550 && distance < 24) {
@@ -269,6 +270,9 @@ export function RemoteController() {
                 <ArrowDown className="mr-1 h-4 w-4" /> Dole
               </Button>
             </div>
+            <Button className="w-full" variant="destructive" disabled={!targetId || busy} onClick={() => void send("stop")}>
+              <StopCircle className="mr-2 h-4 w-4" /> STOP vzdialeného prístupu
+            </Button>
             <div className="space-y-2 border-t pt-3">
               <label htmlFor="remote-text" className="text-sm font-semibold">Zadanie textu</label>
               <div className="flex gap-2">
