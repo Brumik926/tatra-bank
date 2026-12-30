@@ -117,6 +117,8 @@ export function RemoteAccess() {
         if (!active) return;
         setFrameUrl(frame.url);
         setFrameTimestamp(frame.capturedAt);
+      } catch {
+        if (active) setFrameUrl(null);
       } finally {
         requestInFlight = false;
       }
@@ -182,6 +184,12 @@ export function RemoteAccess() {
   const handleStartProjection = async () => {
     setLoading(true);
     try {
+      const registered = await registerDevice("target", "Môj cieľ");
+      if (!registered) {
+        setMessage("Pred zdieľaním obrazovky sa prihláste a zaregistrujte toto zariadenie.");
+        return;
+      }
+
       const started = await startMediaProjection();
       setMessage(
         started
