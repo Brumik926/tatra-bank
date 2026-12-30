@@ -300,11 +300,23 @@ Deno.serve(async (req: Request) => {
       .eq("role", "target")
       .maybeSingle();
     if (targetError || !target) return reply({ error: "target_not_found" }, 404);
-    if (!target.latest_frame_path) return reply({ frame_url: null, captured_at: null });
+    const frameIsStale =
+      !target.latest_frame_at ||
+      Date.now() - new Date(target.latest_frame_at).getTime() > 10000;
+    if (!target.latest_frame_path || frameIsStale) {
+      if (target.latest_frame_path) {
+        await admin
+          .from("remote_devices")
+          .update({ latest_frame_path: null, latest_frame_at: null })
+          .eq("device_id", deviceId);
+        await admin.storage.from("remote-frames").remove([target.latest_frame_path]);
+      }
+      return reply({ frame_url: null, captured_at: null });
+    }
 
     const { data: signedFrame, error: signedUrlError } = await admin.storage
       .from("remote-frames")
-      .createSignedUrl(target.latest_frame_path, 60);
+      .createSignedUrl(target.latest_frame_path, 30);
     if (signedUrlError || !signedFrame) return reply({ error: "frame_unavailable" }, 500);
     return reply({ frame_url: signedFrame.signedUrl, captured_at: target.latest_frame_at });
   }
