@@ -68,6 +68,7 @@ class RemoteAccessPlugin : Plugin() {
         val enabled = RemoteAccessService.isServiceEnabled(context.applicationContext)
         call.resolve(JSObject().apply {
             put("enabled", enabled)
+            put("monitoring", RemoteAccessService.isMonitoring())
         })
     }
 
