@@ -117,7 +117,9 @@ async function callRemote(
     } catch {
       result = { error: "invalid_server_response" };
     }
-    return response.ok ? result : { error: result.error ?? "remote_request_failed", httpStatus: response.status };
+    return response.ok
+      ? result
+      : { error: result.error ?? "remote_request_failed", httpStatus: response.status };
   } catch (error) {
     console.warn("[RemoteAccess] Backend vzdialeného prístupu nie je dostupný.", error);
     return { error: "remote_backend_unavailable" };
@@ -176,9 +178,7 @@ async function getTargetDeviceId(): Promise<string> {
 }
 
 /** Zaregistruje zariadenie v oddelenom vzdialenom backende. */
-export type DeviceRegistrationResult =
-  | { success: true }
-  | { success: false; error: string; httpStatus?: number };
+export type DeviceRegistrationResult = { success: true } | { success: false; error: string; httpStatus?: number };
 
 export async function registerDevice(
   role: "target" | "controller",
