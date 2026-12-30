@@ -197,6 +197,12 @@ export async function sendCommand(
   return result.success === true;
 }
 
+/** Zruší autorizáciu zariadenia; jeho uložený token prestane platiť. */
+export async function revokeDevice(deviceId: string): Promise<boolean> {
+  const result = await callRemote("revoke_device", { device_id: deviceId });
+  return result.success === true;
+}
+
 /** Pravidelne načítava posledné udalosti cieľového zariadenia. */
 export function subscribeToEvents(
   targetDeviceId: string,
