@@ -72,7 +72,8 @@ Deno.serve(async (req: Request) => {
   const operation = typeof body.operation === "string" ? body.operation : "";
   const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
   // list_devices addresses the authenticated account, not an individual device.
-  if (operation !== "list_devices" && (!deviceId || deviceId.length > 128)) {
+  // claim_share_code identifies the target through the one-time code; it only needs controller_device_id.
+  if (operation !== "list_devices" && operation !== "claim_share_code" && (!deviceId || deviceId.length > 128)) {
     return reply({ error: "invalid_device_id" }, 400);
   }
 
