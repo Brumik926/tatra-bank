@@ -100,6 +100,13 @@
       <select id="deviceSelect">
         <option value="">Vyberte zariadenie</option>
       </select>
+      <div style="border-top:1px solid var(--border); margin-top:12px; padding-top:12px;">
+        <p class="small">Ak zariadenie patrí pod iný účet, na cieľovom telefóne otvorte Vzdialený prístup, vytvorte párovací kód a zadajte ho tu. Kód platí 15 minút a možno ho použiť iba raz.</p>
+        <div class="row">
+          <input id="shareCode" inputmode="numeric" maxlength="8" placeholder="8-miestny párovací kód" />
+          <button id="pairBtn" style="flex:0 0 auto;">Pripojiť</button>
+        </div>
+      </div>
     </section>
 
     <section class="card">
@@ -317,12 +324,29 @@
         opt.textContent = d.name;
         sel.appendChild(opt);
       });
-      if (devices.length === 0) setMsg("Ovládač je prihlásený, ale pod týmto účtom sa nenašlo žiadne aktívne cieľové zariadenie. Skontrolujte, či ste prihlásený do rovnakého účtu ako na cieľovom telefóne.", true);
+      if (devices.length === 0) setMsg("Zatiaľ nie je pripojené žiadne cieľové zariadenie. Na cieľovom telefóne vytvorte párovací kód a zadajte ho vyššie.", true);
       else if (devices.length === 1) { sel.value = devices[0].device_id; onTargetChange(); }
     } catch (e) {
       setMsg("Zoznam zariadení sa nepodarilo načítať: " + e.message, true);
     }
   }
+
+  $("pairBtn").addEventListener("click", async function () {
+    var code = $("shareCode").value.replace(/\\D/g, "");
+    if (!/^\\d{8}$/.test(code)) { setMsg("Zadajte platný 8-miestny párovací kód.", true); return; }
+    $("pairBtn").disabled = true;
+    setMsg("Overujem párovací kód…");
+    try {
+      var result = await callRemote("claim_share_code", { share_code: code }, controller.token);
+      $("shareCode").value = "";
+      setMsg("Zariadenie bolo bezpečne pripojené. Načítavam zoznam…");
+      await loadDevices();
+    } catch (e) {
+      setMsg("Párovanie zlyhalo: " + e.message, true);
+    } finally {
+      $("pairBtn").disabled = false;
+    }
+  });
 
   $("refreshBtn").addEventListener("click", loadDevices);
   $("deviceSelect").addEventListener("change", onTargetChange);
