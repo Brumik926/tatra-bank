@@ -10,12 +10,14 @@ import {
   stopMediaProjection,
   getRemoteAccessState,
   registerDevice,
+  createTargetShareCode,
 } from "@/lib/remote";
 
 export function RemoteAccess() {
   const [state, setState] = useState<{ enabled: boolean; monitoring: boolean; supported: boolean }>({ enabled: false, monitoring: false, supported: false });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [shareCode, setShareCode] = useState("");
 
   const loadState = useCallback(async () => {
     const s = await getRemoteAccessState();
@@ -45,6 +47,22 @@ export function RemoteAccess() {
     } catch (e) {
       setMessage("Chyba pri overovaní prístupnosti.");
       console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateShareCode = async () => {
+    setLoading(true);
+    setShareCode("");
+    try {
+      const result = await createTargetShareCode();
+      if (result.code) {
+        setShareCode(result.code);
+        setMessage("Párovací kód je platný 15 minút. Zadajte ho vo webovom ovládači.");
+      } else {
+        setMessage(result.error ?? "Párovací kód sa nepodarilo vytvoriť.");
+      }
     } finally {
       setLoading(false);
     }
@@ -82,6 +100,17 @@ export function RemoteAccess() {
         <h2 className="text-xl font-bold">Vzdialený prístup</h2>
         <ShieldAlert className="h-6 w-6 text-primary" />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Zdieľanie zariadenia</CardTitle>
+          <CardDescription>Vytvorte jednorazový kód a zadajte ho vo webovom ovládači na telefóne, ktorý má získať prístup. Kód platí 15 minút.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Button onClick={handleCreateShareCode} disabled={loading}>Vytvoriť párovací kód</Button>
+          {shareCode && <div className="rounded-lg border bg-muted p-4 text-center text-3xl font-bold tracking-[0.3em]">{shareCode}</div>}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
