@@ -237,8 +237,8 @@ Deno.serve(async (req: Request) => {
 
   if (operation === "claim_share_code") {
     if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
-    const code = typeof body.share_code === "string" ? body.share_code.replace(/\\D/g, "") : "";
-    if (!/^\\d{8}$/.test(code)) return reply({ error: "invalid_share_code" }, 400);
+    const code = typeof body.share_code === "string" ? body.share_code.replace(/\D/g, "") : "";
+    if (!/^\d{8}$/.test(code)) return reply({ error: "invalid_share_code" }, 400);
     const { data: share, error: shareError } = await admin
       .from("remote_device_shares")
       .select("id, target_device_id")
