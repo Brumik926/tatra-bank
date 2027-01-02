@@ -462,16 +462,35 @@ export async function registerWebController(): Promise<DeviceRegistrationResult>
   return { success: true };
 }
 
-/** Načíta cieľové zariadenia cez samostatný token webového ovládača. */
-export async function listWebTargetDevices(): Promise<{ device_id: string; name: string }[]> {
+/** Načíta cieľové zariadenia a zachová dôvod zlyhania pre diagnostiku webového ovládača. */
+export async function listWebTargetDevicesResult(): Promise<{
+  devices: { device_id: string; name: string }[];
+  error: string | null;
+  httpStatus?: number;
+}> {
   const controller = await getWebControllerCredentials();
-  if (!controller) return [];
+  if (!controller) return { devices: [], error: "web_controller_credentials_missing" };
   const result = await callRemote(
     "list_devices",
     { role: "target", controller_device_id: controller.deviceId },
     { "x-controller-token": controller.token },
   );
-  return result.devices ?? [];
+  if (result.error) {
+    return {
+      devices: [],
+      error: result.error,
+      ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus }),
+    };
+  }
+  return {
+    devices: (result.devices ?? []).map(({ device_id, name }) => ({ device_id, name })),
+    error: null,
+  };
+}
+
+/** Spätná kompatibilita pre existujúce obrazovky. */
+export async function listWebTargetDevices(): Promise<{ device_id: string; name: string }[]> {
+  return (await listWebTargetDevicesResult()).devices;
 }
 
 /** Pošle príkaz z webového ovládača bez použitia natívneho tokenu telefónu. */
