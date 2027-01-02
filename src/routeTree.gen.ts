@@ -27,7 +27,6 @@ import { Route as AuthenticatedPresunRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPrijemcoviaRouteImport } from './routes/_authenticated/prijemcovia'
 import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
 import { Route as AuthenticatedProtokolPristupovRouteImport } from './routes/_authenticated/protokol-pristupov'
-import { Route as AuthenticatedRemoteControlRouteImport } from './routes/_authenticated/remote-control'
 import { Route as AuthenticatedSablonyRouteImport } from './routes/_authenticated/sablony'
 import { Route as AuthenticatedTrvalePrikazyRouteImport } from './routes/_authenticated/trvale-prikazy'
 import { Route as AuthenticatedKartyIndexRouteImport } from './routes/_authenticated/karty.index'
@@ -127,12 +126,6 @@ const AuthenticatedProtokolPristupovRoute =
     path: '/protokol-pristupov',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedRemoteControlRoute =
-  AuthenticatedRemoteControlRouteImport.update({
-    id: '/remote-control',
-    path: '/remote-control',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedSablonyRoute = AuthenticatedSablonyRouteImport.update({
   id: '/sablony',
   path: '/sablony',
@@ -184,7 +177,6 @@ export interface FileRoutesByFullPath {
   '/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
   '/profil': typeof AuthenticatedProfilRoute
   '/protokol-pristupov': typeof AuthenticatedProtokolPristupovRoute
-  '/remote-control': typeof AuthenticatedRemoteControlRoute
   '/sablony': typeof AuthenticatedSablonyRoute
   '/trvale-prikazy': typeof AuthenticatedTrvalePrikazyRoute
   '/karty/$id': typeof AuthenticatedKartyIdRoute
@@ -210,7 +202,6 @@ export interface FileRoutesByTo {
   '/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
   '/profil': typeof AuthenticatedProfilRoute
   '/protokol-pristupov': typeof AuthenticatedProtokolPristupovRoute
-  '/remote-control': typeof AuthenticatedRemoteControlRoute
   '/sablony': typeof AuthenticatedSablonyRoute
   '/trvale-prikazy': typeof AuthenticatedTrvalePrikazyRoute
   '/karty/$id': typeof AuthenticatedKartyIdRoute
@@ -238,7 +229,6 @@ export interface FileRoutesById {
   '/_authenticated/prijemcovia': typeof AuthenticatedPrijemcoviaRoute
   '/_authenticated/profil': typeof AuthenticatedProfilRoute
   '/_authenticated/protokol-pristupov': typeof AuthenticatedProtokolPristupovRoute
-  '/_authenticated/remote-control': typeof AuthenticatedRemoteControlRoute
   '/_authenticated/sablony': typeof AuthenticatedSablonyRoute
   '/_authenticated/trvale-prikazy': typeof AuthenticatedTrvalePrikazyRoute
   '/_authenticated/karty/$id': typeof AuthenticatedKartyIdRoute
@@ -266,7 +256,6 @@ export interface FileRouteTypes {
     | '/prijemcovia'
     | '/profil'
     | '/protokol-pristupov'
-    | '/remote-control'
     | '/sablony'
     | '/trvale-prikazy'
     | '/karty/$id'
@@ -292,7 +281,6 @@ export interface FileRouteTypes {
     | '/prijemcovia'
     | '/profil'
     | '/protokol-pristupov'
-    | '/remote-control'
     | '/sablony'
     | '/trvale-prikazy'
     | '/karty/$id'
@@ -319,7 +307,6 @@ export interface FileRouteTypes {
     | '/_authenticated/prijemcovia'
     | '/_authenticated/profil'
     | '/_authenticated/protokol-pristupov'
-    | '/_authenticated/remote-control'
     | '/_authenticated/sablony'
     | '/_authenticated/trvale-prikazy'
     | '/_authenticated/karty/$id'
@@ -465,13 +452,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProtokolPristupovRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/remote-control': {
-      id: '/_authenticated/remote-control'
-      path: '/remote-control'
-      fullPath: '/remote-control'
-      preLoaderRoute: typeof AuthenticatedRemoteControlRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/sablony': {
       id: '/_authenticated/sablony'
       path: '/sablony'
@@ -530,7 +510,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPrijemcoviaRoute: typeof AuthenticatedPrijemcoviaRoute
   AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
   AuthenticatedProtokolPristupovRoute: typeof AuthenticatedProtokolPristupovRoute
-  AuthenticatedRemoteControlRoute: typeof AuthenticatedRemoteControlRoute
   AuthenticatedSablonyRoute: typeof AuthenticatedSablonyRoute
   AuthenticatedTrvalePrikazyRoute: typeof AuthenticatedTrvalePrikazyRoute
   AuthenticatedKartyIdRoute: typeof AuthenticatedKartyIdRoute
@@ -552,7 +531,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPrijemcoviaRoute: AuthenticatedPrijemcoviaRoute,
   AuthenticatedProfilRoute: AuthenticatedProfilRoute,
   AuthenticatedProtokolPristupovRoute: AuthenticatedProtokolPristupovRoute,
-  AuthenticatedRemoteControlRoute: AuthenticatedRemoteControlRoute,
   AuthenticatedSablonyRoute: AuthenticatedSablonyRoute,
   AuthenticatedTrvalePrikazyRoute: AuthenticatedTrvalePrikazyRoute,
   AuthenticatedKartyIdRoute: AuthenticatedKartyIdRoute,
