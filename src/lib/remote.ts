@@ -424,10 +424,10 @@ export { cachedState };
  */
 function getWebControllerDeviceId(): string {
   if (typeof window === "undefined") return "";
-  let id = localStorage.getItem("remote_web_controller_device_id");
+  let id = localStorage.getItem("remote_web_controller_device_id_v2");
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem("remote_web_controller_device_id", id);
+    localStorage.setItem("remote_web_controller_device_id_v2", id);
   }
   return id;
 }
@@ -435,7 +435,7 @@ function getWebControllerDeviceId(): string {
 async function getWebControllerCredentials(): Promise<{ deviceId: string; token: string } | null> {
   if (typeof window === "undefined") return null;
   const deviceId = getWebControllerDeviceId();
-  const token = sessionStorage.getItem(`remote_web_controller_token_${deviceId}`);
+  const token = sessionStorage.getItem(`remote_web_controller_token_v2_${deviceId}`);
   return token ? { deviceId, token } : null;
 }
 
@@ -455,7 +455,7 @@ export async function registerWebController(): Promise<DeviceRegistrationResult>
     return { success: false, error: "registration_response_incomplete" };
   }
   try {
-    sessionStorage.setItem(`remote_web_controller_token_${deviceId}`, result.device_token);
+    sessionStorage.setItem(`remote_web_controller_token_v2_${deviceId}`, result.device_token);
   } catch {
     return { success: false, error: "token_storage_failed" };
   }
