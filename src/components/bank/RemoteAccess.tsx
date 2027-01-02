@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { ShieldAlert } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,12 +95,15 @@ export function RemoteAccess() {
   };
 
   return (
-    <div className="space-y-4 p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Vzdialený prístup</h2>
-        <ShieldAlert className="h-6 w-6 text-primary" />
-      </div>
-
+    <details className="group rounded-xl border bg-card p-4">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 className="text-lg font-bold">Vzdialený prístup</h2>
+          <p className="text-sm text-muted-foreground">Párovanie a ovládanie ďalšieho zariadenia</p>
+        </div>
+        <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="mt-4 space-y-4">
       <Card>
         <CardHeader>
           <CardTitle>Zdieľanie zariadenia</CardTitle>
@@ -142,6 +145,7 @@ export function RemoteAccess() {
           <Button size="sm" onClick={openAccessibilitySettings} disabled={loading}>Otvoriť nastavenia Androidu</Button>
         </CardFooter>
       </Card>
-    </div>
+      </div>
+    </details>
   );
 }
