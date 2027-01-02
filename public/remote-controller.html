@@ -332,8 +332,8 @@
   }
 
   $("pairBtn").addEventListener("click", async function () {
-    var code = $("shareCode").value.replace(/\\D/g, "");
-    if (!/^\\d{8}$/.test(code)) { setMsg("Zadajte platný 8-miestny párovací kód.", true); return; }
+    var code = $("shareCode").value.replace(/\D/g, "");
+    if (!/^\d{8}$/.test(code)) { setMsg("Zadajte platný 8-miestny párovací kód.", true); return; }
     $("pairBtn").disabled = true;
     setMsg("Overujem párovací kód…");
     try {
