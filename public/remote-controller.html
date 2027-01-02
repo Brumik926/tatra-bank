@@ -150,7 +150,37 @@
   var REMOTE_FUNCTION_URL = "https://genwsbfrevwvterarikc.supabase.co/functions/v1/remote-access";
   var REMOTE_KEY = "sb_publishable_vbF3pUrPKh8t6NEW8STZWQ_XTinrPd7";
 
-  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // Android WebView môže blokovať úložisko. Použi bezpečné úložisko so zálohou v pamäti.
+  var memoryStorage = Object.create(null);
+  function safeStorage(name) {
+    return {
+      getItem: function (key) {
+        try {
+          var store = window[name];
+          if (store) {
+            var value = store.getItem(key);
+            if (value !== null) return value;
+          }
+        } catch (e) {}
+        var memoryKey = name + ":" + key;
+        return Object.prototype.hasOwnProperty.call(memoryStorage, memoryKey) ? memoryStorage[memoryKey] : null;
+      },
+      setItem: function (key, value) {
+        var memoryKey = name + ":" + key;
+        memoryStorage[memoryKey] = String(value);
+        try { var store = window[name]; if (store) store.setItem(key, String(value)); } catch (e) {}
+      },
+      removeItem: function (key) {
+        delete memoryStorage[name + ":" + key];
+        try { var store = window[name]; if (store) store.removeItem(key); } catch (e) {}
+      }
+    };
+  }
+  var localStore = safeStorage("localStorage");
+  var sessionStore = safeStorage("sessionStorage");
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { storage: localStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
   var $ = function (id) { return document.getElementById(id); };
 
   var controller = null;   // { deviceId, token }
@@ -170,17 +200,17 @@
 
   // ---- identita webového ovládača (rovnaké kľúče ako aplikácia) ----
   function getWebDeviceId() {
-    var id = localStorage.getItem("remote_web_controller_device_id_v2");
+    var id = localStore.getItem("remote_web_controller_device_id_v2");
     if (!id) {
       id = (crypto.randomUUID ? crypto.randomUUID() : ("web-" + Date.now() + "-" + Math.random().toString(36).slice(2)));
-      localStorage.setItem("remote_web_controller_device_id_v2", id);
+      localStore.setItem("remote_web_controller_device_id_v2", id);
     }
     return id;
   }
 
   function loadController() {
     var deviceId = getWebDeviceId();
-    var token = sessionStorage.getItem("remote_web_controller_token_v2_" + deviceId);
+    var token = sessionStore.getItem("remote_web_controller_token_v2_" + deviceId);
     if (token) controller = { deviceId: deviceId, token: token };
   }
 
@@ -253,7 +283,7 @@
         device_id: deviceId, name: "Webový ovládač", role: "controller"
       });
       if (!result.device_token) throw new Error(result.error || "registration_response_incomplete");
-      sessionStorage.setItem("remote_web_controller_token_v2_" + deviceId, result.device_token);
+      sessionStore.setItem("remote_web_controller_token_v2_" + deviceId, result.device_token);
       controller = { deviceId: deviceId, token: result.device_token };
       hide($("registerCard"));
       enterPanel();
