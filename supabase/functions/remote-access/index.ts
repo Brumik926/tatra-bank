@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "invalid_device_id" }, 400);
   }
 
-  if (["poll_commands", "push_event", "mark_command_done", "upload_frame", "clear_frame"].includes(operation)) {
+  if (["poll_commands", "push_event", "mark_command_done", "upload_frame", "clear_frame", "create_share_code"].includes(operation)) {
     const rawToken = req.headers.get("x-device-token") ?? "";
     if (rawToken.length < 32) return reply({ error: "device_unauthorized" }, 401);
     const tokenHash = await sha256(rawToken);
@@ -89,6 +89,19 @@ Deno.serve(async (req: Request) => {
     if (error || !device || device.role !== "target") return reply({ error: "device_unauthorized" }, 401);
 
     await admin.from("remote_devices").update({ last_seen: new Date().toISOString() }).eq("device_id", deviceId);
+
+    if (operation === "create_share_code") {
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8, "0");
+      const codeHash = await sha256(code);
+      const { error: shareError } = await admin.from("remote_device_shares").insert({
+        target_device_id: deviceId,
+        owner_id: device.owner_id,
+        code_hash: codeHash,
+        expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      });
+      if (shareError) return reply({ error: "share_code_create_failed" }, 500);
+      return reply({ success: true, share_code: code, expires_in_seconds: 900 });
+    }
 
     if (operation === "clear_frame") {
       const framePath = device.latest_frame_path as string | null;
@@ -182,6 +195,27 @@ Deno.serve(async (req: Request) => {
   const ownerId = await authenticateUser(req);
   if (!ownerId) return reply({ error: "user_unauthorized" }, 401);
 
+  const hasTargetAccess = async (targetDeviceId: string) => {
+    const { data: target, error: targetError } = await admin
+      .from("remote_devices")
+      .select("device_id")
+      .eq("device_id", targetDeviceId)
+      .eq("role", "target")
+      .not("device_token_hash", "is", null)
+      .maybeSingle();
+    if (targetError || !target) return false;
+    if (target.owner_id === ownerId) return true;
+    const { data: share, error: shareError } = await admin
+      .from("remote_device_shares")
+      .select("id")
+      .eq("target_device_id", targetDeviceId)
+      .eq("claimed_by", ownerId)
+      .is("revoked_at", null)
+      .limit(1)
+      .maybeSingle();
+    return !shareError && Boolean(share);
+  };
+
   const isAuthorizedController = async () => {
     const controllerDeviceId = typeof body.controller_device_id === "string"
       ? body.controller_device_id.trim()
@@ -200,6 +234,30 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     return !error && Boolean(controller);
   };
+
+  if (operation === "claim_share_code") {
+    if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
+    const code = typeof body.share_code === "string" ? body.share_code.replace(/\\D/g, "") : "";
+    if (!/^\\d{8}$/.test(code)) return reply({ error: "invalid_share_code" }, 400);
+    const { data: share, error: shareError } = await admin
+      .from("remote_device_shares")
+      .select("id, target_device_id")
+      .eq("code_hash", await sha256(code))
+      .is("claimed_by", null)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (shareError || !share) return reply({ error: "share_code_invalid_or_expired" }, 404);
+    const { data: claimed, error: claimError } = await admin
+      .from("remote_device_shares")
+      .update({ claimed_by: ownerId })
+      .eq("id", share.id)
+      .is("claimed_by", null)
+      .select("id")
+      .maybeSingle();
+    if (claimError || !claimed) return reply({ error: "share_code_already_used" }, 409);
+    return reply({ success: true, device_id: share.target_device_id });
+  }
 
   if (operation === "register_device") {
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "Zariadenie";
@@ -237,18 +295,36 @@ Deno.serve(async (req: Request) => {
 
   if (operation === "list_devices") {
     if (!await isAuthorizedController()) return reply({ error: "controller_unauthorized" }, 401);
-    let query = admin
-      .from("remote_devices")
+    const role = body.role === "target" || body.role === "controller" ? body.role : null;
+    let ownQuery = admin.from("remote_devices")
       .select("device_id, name, role, last_seen")
       .eq("owner_id", ownerId)
-      .not("device_token_hash", "is", null)
-      .order("created_at", { ascending: false });
-    if (body.role === "target" || body.role === "controller") {
-      query = query.eq("role", body.role);
+      .not("device_token_hash", "is", null);
+    if (role) ownQuery = ownQuery.eq("role", role);
+    const { data: ownDevices, error: ownError } = await ownQuery;
+    if (ownError) return reply({ error: "device_list_failed" }, 500);
+
+    let sharedDevices: typeof ownDevices = [];
+    if (!role || role === "target") {
+      const { data: shares, error: shareError } = await admin.from("remote_device_shares")
+        .select("target_device_id")
+        .eq("claimed_by", ownerId)
+        .is("revoked_at", null);
+      if (shareError) return reply({ error: "shared_device_list_failed" }, 500);
+      const sharedIds = (shares ?? []).map((share) => share.target_device_id);
+      if (sharedIds.length) {
+        const { data, error } = await admin.from("remote_devices")
+          .select("device_id, name, role, last_seen")
+          .in("device_id", sharedIds)
+          .eq("role", "target")
+          .not("device_token_hash", "is", null);
+        if (error) return reply({ error: "shared_device_list_failed" }, 500);
+        sharedDevices = data ?? [];
+      }
     }
-    const { data, error } = await query;
-    if (error) return reply({ error: "device_list_failed" }, 500);
-    return reply({ devices: data ?? [] });
+    const devices = [...(ownDevices ?? []), ...(sharedDevices ?? [])]
+      .filter((device, index, all) => all.findIndex((item) => item.device_id === device.device_id) === index);
+    return reply({ devices });
   }
 
   if (operation === "send_command") {
@@ -264,11 +340,10 @@ Deno.serve(async (req: Request) => {
       .from("remote_devices")
       .select("device_id")
       .eq("device_id", deviceId)
-      .eq("owner_id", ownerId)
       .eq("role", "target")
       .not("device_token_hash", "is", null)
       .maybeSingle();
-    if (targetError || !target) return reply({ error: "target_not_found" }, 404);
+    if (targetError || !target || !await hasTargetAccess(deviceId)) return reply({ error: "target_not_found" }, 404);
 
     const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
       ? body.payload as Record<string, unknown>
@@ -314,10 +389,9 @@ Deno.serve(async (req: Request) => {
       .from("remote_devices")
       .select("device_id")
       .eq("device_id", deviceId)
-      .eq("owner_id", ownerId)
       .eq("role", "target")
       .maybeSingle();
-    if (targetError || !target) return reply({ error: "target_not_found" }, 404);
+    if (targetError || !target || !await hasTargetAccess(deviceId)) return reply({ error: "target_not_found" }, 404);
     const { data, error } = await admin
       .from("remote_events")
       .select("event_type, package_name, text, created_at")
@@ -334,10 +408,9 @@ Deno.serve(async (req: Request) => {
       .from("remote_devices")
       .select("latest_frame_path, latest_frame_at")
       .eq("device_id", deviceId)
-      .eq("owner_id", ownerId)
       .eq("role", "target")
       .maybeSingle();
-    if (targetError || !target) return reply({ error: "target_not_found" }, 404);
+    if (targetError || !target || !await hasTargetAccess(deviceId)) return reply({ error: "target_not_found" }, 404);
     const frameIsStale =
       !target.latest_frame_at ||
       Date.now() - new Date(target.latest_frame_at).getTime() > 10000;
