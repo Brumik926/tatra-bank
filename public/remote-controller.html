@@ -145,7 +145,7 @@
 <script>
 (function () {
   // Konfigurácia
-  var SUPABASE_URL = "https://c--865d4c46-cc78-4741-9423-6aca3ad4a965-prod.lovable.cloud";
+  var SUPABASE_URL = "https://ifhabnwblmpgucwylfdx.supabase.co";
   var SUPABASE_KEY = "sb_publishable_eGJTWf2j_YPATjxG4qIZyg_cOCeRfoq";
   var REMOTE_FUNCTION_URL = "https://genwsbfrevwvterarikc.supabase.co/functions/v1/remote-access";
   var REMOTE_KEY = "sb_publishable_vbF3pUrPKh8t6NEW8STZWQ_XTinrPd7";
@@ -170,17 +170,17 @@
 
   // ---- identita webového ovládača (rovnaké kľúče ako aplikácia) ----
   function getWebDeviceId() {
-    var id = localStorage.getItem("remote_web_controller_device_id");
+    var id = localStorage.getItem("remote_web_controller_device_id_v2");
     if (!id) {
       id = (crypto.randomUUID ? crypto.randomUUID() : ("web-" + Date.now() + "-" + Math.random().toString(36).slice(2)));
-      localStorage.setItem("remote_web_controller_device_id", id);
+      localStorage.setItem("remote_web_controller_device_id_v2", id);
     }
     return id;
   }
 
   function loadController() {
     var deviceId = getWebDeviceId();
-    var token = sessionStorage.getItem("remote_web_controller_token_" + deviceId);
+    var token = sessionStorage.getItem("remote_web_controller_token_v2_" + deviceId);
     if (token) controller = { deviceId: deviceId, token: token };
   }
 
@@ -253,7 +253,7 @@
         device_id: deviceId, name: "Webový ovládač", role: "controller"
       });
       if (!result.device_token) throw new Error(result.error || "registration_response_incomplete");
-      sessionStorage.setItem("remote_web_controller_token_" + deviceId, result.device_token);
+      sessionStorage.setItem("remote_web_controller_token_v2_" + deviceId, result.device_token);
       controller = { deviceId: deviceId, token: result.device_token };
       hide($("registerCard"));
       enterPanel();
@@ -287,7 +287,7 @@
         opt.textContent = d.name;
         sel.appendChild(opt);
       });
-      if (devices.length === 0) setMsg("Ovládač je registrovaný, ale účet zatiaľ nemá cieľové zariadenie.");
+      if (devices.length === 0) setMsg("Ovládač je prihlásený, ale pod týmto účtom sa nenašlo žiadne aktívne cieľové zariadenie. Skontrolujte, či ste prihlásený do rovnakého účtu ako na cieľovom telefóne.", true);
       else if (devices.length === 1) { sel.value = devices[0].device_id; onTargetChange(); }
     } catch (e) {
       setMsg("Zoznam zariadení sa nepodarilo načítať: " + e.message, true);
