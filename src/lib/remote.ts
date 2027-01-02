@@ -31,6 +31,7 @@ interface RemoteFunctionResponse {
   frame_url?: string | null;
   captured_at?: string | null;
   devices?: RegisteredDevice[];
+  share_code?: string;
   events?: {
     event_type: string;
     package_name: string | null;
@@ -460,6 +461,36 @@ export async function registerWebController(): Promise<DeviceRegistrationResult>
     return { success: false, error: "token_storage_failed" };
   }
   return { success: true };
+}
+
+/** Vytvorí jednorazový párovací kód na cieľovom telefóne. */
+export async function createTargetShareCode(): Promise<{ code: string | null; error: string | null }> {
+  const deviceId = await getTargetDeviceId();
+  const nativeToken = await callPlugin("getDeviceToken");
+  const token = nativeToken.deviceToken;
+  if (typeof token !== "string" || token.length < 32) {
+    return { code: null, error: "target_device_not_registered" };
+  }
+  const result = await callRemote(
+    "create_share_code",
+    { device_id: deviceId },
+    { "x-device-token": token },
+  );
+  return result.share_code
+    ? { code: result.share_code, error: null }
+    : { code: null, error: result.error ?? "share_code_create_failed" };
+}
+
+/** Pripojí cieľové zariadenie zadaným jednorazovým kódom. */
+export async function claimTargetShareCode(code: string): Promise<{ success: boolean; error?: string }> {
+  const controller = await getWebControllerCredentials();
+  if (!controller) return { success: false, error: "web_controller_credentials_missing" };
+  const result = await callRemote(
+    "claim_share_code",
+    { share_code: code },
+    { "x-controller-token": controller.token },
+  );
+  return result.success === true ? { success: true } : { success: false, error: result.error ?? "share_code_claim_failed" };
 }
 
 /** Načíta cieľové zariadenia a zachová dôvod zlyhania pre diagnostiku webového ovládača. */
