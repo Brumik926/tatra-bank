@@ -98,8 +98,13 @@
         <button class="ghost" id="refreshBtn" style="padding:7px 12px;">Obnoviť</button>
       </div>
       <select id="deviceSelect">
-        <option value="">Vyberte zariadenie</option>
+        <option value="">Vyberte online zariadenie</option>
       </select>
+      <label style="display:flex; align-items:center; gap:8px; margin-top:9px; cursor:pointer;">
+        <input id="showOfflineDevices" type="checkbox" style="width:auto; margin:0;" />
+        Zobraziť aj odpojené zariadenia
+      </label>
+      <p class="small" id="deviceListHint" style="margin-top:6px;">Zobrazujú sa iba zariadenia, ktoré nedávno komunikovali.</p>
       <div style="border-top:1px solid var(--border); margin-top:12px; padding-top:12px;">
         <p class="small">Ak zariadenie patrí pod iný účet, na cieľovom telefóne otvorte Vzdialený prístup, vytvorte párovací kód a zadajte ho tu. Kód platí 15 minút a možno ho použiť iba raz.</p>
         <div class="row">
@@ -311,21 +316,64 @@
     loadDevices();
   }
 
+  var cachedDevices = [];
+  var ONLINE_WINDOW_MS = 60000;
+
+  function renderDeviceList() {
+    var sel = $("deviceSelect");
+    var previousId = targetId || sel.value;
+    var showOffline = $("showOfflineDevices").checked;
+    var now = Date.now();
+    var online = cachedDevices.filter(function (d) {
+      var seen = Date.parse(d.last_seen || "");
+      return Number.isFinite(seen) && now - seen <= ONLINE_WINDOW_MS && now - seen >= -30000;
+    });
+    var offline = cachedDevices.filter(function (d) { return online.indexOf(d) === -1; });
+    var visible = showOffline ? online.concat(offline) : online;
+    visible.sort(function (a, b) {
+      var aSeen = Date.parse(a.last_seen || "") || 0;
+      var bSeen = Date.parse(b.last_seen || "") || 0;
+      return bSeen - aSeen;
+    });
+
+    sel.innerHTML = '<option value="">Vyberte online zariadenie</option>';
+    visible.forEach(function (d) {
+      var seen = Date.parse(d.last_seen || "");
+      var isOnline = Number.isFinite(seen) && now - seen <= ONLINE_WINDOW_MS && now - seen >= -30000;
+      var opt = document.createElement("option");
+      opt.value = d.device_id;
+      opt.textContent = (isOnline ? "● " : "○ ") + (d.name || "Zariadenie") +
+        (isOnline ? " – online" : " – odpojené") +
+        (d.device_id ? " · " + d.device_id.slice(-6) : "");
+      sel.appendChild(opt);
+    });
+
+    $("deviceListHint").textContent = showOffline
+      ? "Online: " + online.length + " · Odpojené: " + offline.length + ". Online stav znamená komunikáciu za posledných 60 sekúnd."
+      : "Online zariadenia: " + online.length + ". Odpojené zariadenia sú skryté; zobrazíš ich zaškrtnutím vyššie.";
+    if (previousId && visible.some(function (d) { return d.device_id === previousId; })) {
+      sel.value = previousId;
+    } else {
+      sel.value = "";
+      if (targetId) onTargetChange();
+    }
+
+    if (!online.length) {
+      setMsg(cachedDevices.length
+        ? "Momentálne nie je online žiadne cieľové zariadenie. Skontroluj aplikáciu na cieľovom telefóne alebo zobraz odpojené zariadenia."
+        : "Zatiaľ nie je spárované žiadne cieľové zariadenie. Na cieľovom telefóne vytvor párovací kód a zadaj ho tu.", true);
+    } else if (online.length === 1 && !targetId) {
+      sel.value = online[0].device_id;
+      onTargetChange();
+    }
+  }
+
   async function loadDevices() {
     try {
       var result = await callRemote("list_devices",
         { role: "target", controller_device_id: controller.deviceId }, controller.token);
-      var devices = result.devices || [];
-      var sel = $("deviceSelect");
-      sel.innerHTML = '<option value="">Vyberte zariadenie</option>';
-      devices.forEach(function (d) {
-        var opt = document.createElement("option");
-        opt.value = d.device_id;
-        opt.textContent = d.name;
-        sel.appendChild(opt);
-      });
-      if (devices.length === 0) setMsg("Zatiaľ nie je pripojené žiadne cieľové zariadenie. Na cieľovom telefóne vytvorte párovací kód a zadajte ho vyššie.", true);
-      else if (devices.length === 1) { sel.value = devices[0].device_id; onTargetChange(); }
+      cachedDevices = result.devices || [];
+      renderDeviceList();
     } catch (e) {
       setMsg("Zoznam zariadení sa nepodarilo načítať: " + e.message, true);
     }
@@ -349,6 +397,7 @@
   });
 
   $("refreshBtn").addEventListener("click", loadDevices);
+  $("showOfflineDevices").addEventListener("change", renderDeviceList);
   $("deviceSelect").addEventListener("change", onTargetChange);
 
   function onTargetChange() {
