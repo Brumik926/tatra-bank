@@ -164,12 +164,6 @@ function SettingsPage() {
       </Section>
 
       <Section title="Vzdialený prístup">
-        <NavRow
-          icon={<Smartphone className="h-6 w-6" strokeWidth={1.5} />}
-          label="Otvoriť samostatný ovládač"
-          description="Živý obraz a ovládanie cez webový prehliadač"
-          to="/remote-control"
-        />
         <RemoteAccess />
       </Section>
 

@@ -36,8 +36,7 @@ function applyTheme(theme: string) {
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
   const pathname = useLocation().pathname;
-  const isRemoteControl = pathname === "/remote-control";
-  const hideBottomNav = isRemoteControl || isTransactionDetailPath(pathname);
+  const hideBottomNav = isTransactionDetailPath(pathname);
   const { data: settings } = useQuery(settingsQuery);
   const invalidateMoney = useInvalidateMoney();
   const processed = useRef(false);
@@ -76,7 +75,7 @@ function AuthenticatedLayout() {
   return (
     <BalanceVisibilityContext.Provider value={settings?.hide_balances ?? false}>
       <BankingAccessGate userId={user.id}>
-        <div className={`mx-auto min-h-dvh bg-canvas ${isRemoteControl ? "w-full max-w-none" : "max-w-md"} ${hideBottomNav ? "" : "pb-nav"}`}>
+        <div className={`mx-auto min-h-dvh bg-canvas max-w-md ${hideBottomNav ? "" : "pb-nav"}`}>
           <Outlet />
         </div>
         {!hideBottomNav && <BottomNav navItem={(settings?.nav_item as NavItemKey | undefined) ?? "karty"} />}
