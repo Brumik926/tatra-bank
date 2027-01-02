@@ -204,7 +204,7 @@ Deno.serve(async (req: Request) => {
       .not("device_token_hash", "is", null)
       .maybeSingle();
     if (targetError || !target) return false;
-    if (target.owner_id === ownerId) return true;
+    if (target.owner_id && target.owner_id === ownerId) return true;
     const { data: share, error: shareError } = await admin
       .from("remote_device_shares")
       .select("id")

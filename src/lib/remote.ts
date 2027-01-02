@@ -443,7 +443,7 @@ async function getWebControllerCredentials(): Promise<{ deviceId: string; token:
 /** Zaregistruje iba tento prehliadač ako samostatný ovládač. */
 export async function registerWebController(): Promise<DeviceRegistrationResult> {
   const deviceId = getWebControllerDeviceId();
-  if (!deviceId) return { success: false, error: "device_id_unavailable" };
+  if (!deviceId) return { success: false, error: "device_id_unavailable", httpStatus: undefined };
   const result = await callRemote("register_device", {
     device_id: deviceId,
     name: "Webový ovládač",
@@ -453,12 +453,12 @@ export async function registerWebController(): Promise<DeviceRegistrationResult>
     return { success: false, error: result.error, httpStatus: result.httpStatus };
   }
   if (result.success !== true || !result.device_token) {
-    return { success: false, error: "registration_response_incomplete" };
+    return { success: false, error: "registration_response_incomplete", httpStatus: undefined };
   }
   try {
     sessionStorage.setItem(`remote_web_controller_token_v2_${deviceId}`, result.device_token);
   } catch {
-    return { success: false, error: "token_storage_failed" };
+    return { success: false, error: "token_storage_failed", httpStatus: undefined };
   }
   return { success: true };
 }
