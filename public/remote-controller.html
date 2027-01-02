@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vzdialené ovládanie – samostatný webový ovládač</title>
+<meta name="description" content="Samostatný webový ovládač vzdialeného zariadenia mimo aplikácie." />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0b1220; --card: #121b2e; --card2: #182338; --border: #25324d;
+    --text: #e7edf7; --muted: #93a3bd; --accent: #00b2a9; --danger: #e2001a;
+    --ok: #22c55e; --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px; }
+  .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header .brand { font-size: .72rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+  header h1 { font-size: 1.5rem; margin: 2px 0; }
+  header p.sub { font-size: .85rem; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .card h2 { font-size: .95rem; margin-bottom: 8px; }
+  .card p.small { font-size: .8rem; color: var(--muted); margin-bottom: 10px; }
+  input, select {
+    width: 100%; background: var(--card2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; font-size: .95rem;
+  }
+  input:focus, select:focus { outline: 1px solid var(--accent); }
+  button {
+    border: none; border-radius: 10px; padding: 11px 14px; font-size: .92rem;
+    font-weight: 600; cursor: pointer; color: #062220; background: var(--accent);
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.danger { background: var(--danger); color: #fff; }
+  button.ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .frame-box { background: #000; border-radius: 10px; overflow: hidden; min-height: 220px;
+    display: flex; align-items: center; justify-content: center; }
+  .frame-box img { display: block; max-width: 100%; max-height: 72vh; width: auto; height: auto;
+    user-select: none; -webkit-user-drag: none; touch-action: none; cursor: pointer; }
+  .frame-box p { color: rgba(255,255,255,.7); font-size: .85rem; padding: 32px 20px; text-align: center; }
+  .frame-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px; }
+  .live { font-size: .75rem; font-weight: 600; }
+  .live.on { color: var(--ok); }
+  .live.off { color: var(--muted); }
+  .msg { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: .85rem; color: var(--text); }
+  .msg.err { color: var(--err); }
+  #events { max-height: 200px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: .72rem; }
+  #events div { padding: 4px 6px; border-bottom: 1px solid var(--border); color: var(--muted); }
+  #events div b { color: var(--text); font-weight: 600; }
+  .hidden { display: none !important; }
+  footer { text-align: center; font-size: .72rem; color: var(--muted); }
+  label { font-size: .82rem; color: var(--muted); display: block; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="brand">Tatra banka</p>
+    <h1>Vzdialené ovládanie</h1>
+    <p class="sub">Samostatný webový ovládač – beží mimo aplikácie</p>
+  </header>
+
+  <!-- PRIHLÁSENIE -->
+  <section class="card" id="loginCard">
+    <h2>Prihlásenie</h2>
+    <p class="small">Použi rovnaký účet ako v aplikácii. Prihlásenie zostane uložené v tomto prehliadači.</p>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div>
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="username" placeholder="tvoj@email.sk" />
+      </div>
+      <div>
+        <label for="password">Heslo</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button id="loginBtn">Prihlásiť sa</button>
+    </div>
+  </section>
+
+  <!-- REGISTRÁCIA PREHLIADAČA -->
+  <section class="card hidden" id="registerCard">
+    <h2>Registrácia prehliadača</h2>
+    <p class="small">Tento prehliadač sa zaregistruje ako ďalší ovládač vášho účtu. Existujúce telefóny a ich registrácie zostanú nedotknuté.</p>
+    <button id="registerBtn">Zaregistrovať tento prehliadač</button>
+    <div class="row" style="margin-top:8px;">
+      <button class="ghost" id="logoutBtn">Odhlásiť sa</button>
+    </div>
+  </section>
+
+  <!-- OVLÁDACÍ PANEL -->
+  <div id="panel" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+    <section class="card">
+      <div class="frame-head">
+        <h2 style="margin:0;">Cieľové zariadenie</h2>
+        <button class="ghost" id="refreshBtn" style="padding:7px 12px;">Obnoviť</button>
+      </div>
+      <select id="deviceSelect">
+        <option value="">Vyberte zariadenie</option>
+      </select>
+    </section>
+
+    <section class="card">
+      <div class="frame-head">
+        <h2 style="margin:0;">Živá obrazovka</h2>
+        <span class="live off" id="liveBadge">○ ČAKÁM NA OBRAZ</span>
+      </div>
+      <div class="frame-box" id="frameBox">
+        <p id="frameHint">Najprv vyberte cieľové zariadenie.</p>
+      </div>
+      <p class="small" id="frameTime" style="margin-top:6px;">Čaká sa na prvý snímok.</p>
+    </section>
+
+    <section class="card">
+      <h2>Navigácia a posúvanie</h2>
+      <div class="grid4">
+        <button class="ghost" id="backBtn">Späť</button>
+        <button class="ghost" id="homeBtn">Domov</button>
+        <button class="ghost" id="upBtn">Hore</button>
+        <button class="ghost" id="downBtn">Dole</button>
+      </div>
+      <button class="danger" id="stopBtn" style="width:100%; margin-top:8px;">STOP vzdialeného prístupu</button>
+      <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+        <label for="textInput">Zadanie textu</label>
+        <div class="row">
+          <input id="textInput" maxlength="2000" placeholder="Najprv na obraze vyberte textové pole…" />
+          <button id="sendTextBtn" style="flex:0 0 auto;">Poslať</button>
+        </div>
+        <p class="small" style="margin-top:6px;">Text sa vloží iba vtedy, keď je na cieli aktívne textové pole.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Posledné udalosti cieľa</h2>
+      <div id="events"><div>Žiadne udalosti.</div></div>
+    </section>
+  </div>
+
+  <p class="msg" id="message">Pripravené.</p>
+  <footer>Spojenie je viazané na váš účet a autorizované zariadenia. Snímanie obrazovky musí byť na cieľovom telefóne výslovne povolené systémom Android.</footer>
+</div>
+
+<script>
+(function () {
+  // Konfigurácia
+  var SUPABASE_URL = "https://c--865d4c46-cc78-4741-9423-6aca3ad4a965-prod.lovable.cloud";
+  var SUPABASE_KEY = "sb_publishable_6PEv1rsHlpQHX2RO0EJANg_asNhap69";
+  var REMOTE_FUNCTION_URL = "https://genwsbfrevwvterarikc.supabase.co/functions/v1/remote-access";
+  var REMOTE_KEY = "sb_publishable_6PEv1rsHlpQHX2RO0EJANg_asNhap69";
+
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var $ = function (id) { return document.getElementById(id); };
+
+  var controller = null;   // { deviceId, token }
+  var targetId = "";
+  var frameTimer = null, eventTimer = null;
+  var pointerStart = null;
+  var lastEventsKey = "";
+
+  function setMsg(text, isErr) {
+    var el = $("message");
+    el.textContent = text;
+    el.className = "msg" + (isErr ? " err" : "");
+  }
+
+  function show(el) { el.classList.remove("hidden"); }
+  function hide(el) { el.classList.add("hidden"); }
+
+  // ---- identita webového ovládača (rovnaké kľúče ako aplikácia) ----
+  function getWebDeviceId() {
+    var id = localStorage.getItem("remote_web_controller_device_id");
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : ("web-" + Date.now() + "-" + Math.random().toString(36).slice(2)));
+      localStorage.setItem("remote_web_controller_device_id", id);
+    }
+    return id;
+  }
+
+  function loadController() {
+    var deviceId = getWebDeviceId();
+    var token = sessionStorage.getItem("remote_web_controller_token_" + deviceId);
+    if (token) controller = { deviceId: deviceId, token: token };
+  }
+
+  // ---- volanie Edge Function ----
+  async function callRemote(operation, payload, controllerToken) {
+    var session = (await sb.auth.getSession()).data.session;
+    if (!session) throw new Error("not_authenticated");
+    var headers = {
+      "apikey": REMOTE_KEY,
+      "Authorization": "Bearer " + session.access_token,
+      "Content-Type": "application/json",
+      "x-legacy-apikey": SUPABASE_KEY
+    };
+    if (controllerToken) headers["x-controller-token"] = controllerToken;
+    var response = await fetch(REMOTE_FUNCTION_URL, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(Object.assign({ operation: operation }, payload))
+    });
+    var result = {};
+    try { result = await response.json(); } catch (e) { result = { error: "invalid_server_response" }; }
+    if (!response.ok) throw new Error(result.error || ("http_" + response.status));
+    return result;
+  }
+
+  // ---- prihlásenie ----
+  async function init() {
+    var session = (await sb.auth.getSession()).data.session;
+    if (session) {
+      hide($("loginCard"));
+      loadController();
+      if (controller) enterPanel(); else { show($("registerCard")); }
+    } else {
+      show($("loginCard"));
+    }
+  }
+
+  $("loginBtn").addEventListener("click", async function () {
+    var email = $("email").value.trim();
+    var password = $("password").value;
+    if (!email || !password) { setMsg("Zadaj e-mail aj heslo.", true); return; }
+    $("loginBtn").disabled = true;
+    setMsg("Prihlasujem…");
+    try {
+      var res = await sb.auth.signInWithPassword({ email: email, password: password });
+      if (res.error) { setMsg("Prihlásenie zlyhalo: " + res.error.message, true); return; }
+      hide($("loginCard"));
+      loadController();
+      if (controller) enterPanel(); else show($("registerCard"));
+      setMsg("Prihlásený.");
+    } catch (e) {
+      setMsg("Prihlásenie sa nepodarilo: " + e.message, true);
+    } finally {
+      $("loginBtn").disabled = false;
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", async function () {
+    await sb.auth.signOut();
+    location.reload();
+  });
+
+  // ---- registrácia prehliadača ako ovládača ----
+  $("registerBtn").addEventListener("click", async function () {
+    $("registerBtn").disabled = true;
+    setMsg("Registrujem tento prehliadač…");
+    var deviceId = getWebDeviceId();
+    try {
+      var result = await callRemote("register_device", {
+        device_id: deviceId, name: "Webový ovládač", role: "controller"
+      });
+      if (!result.device_token) throw new Error(result.error || "registration_response_incomplete");
+      sessionStorage.setItem("remote_web_controller_token_" + deviceId, result.device_token);
+      controller = { deviceId: deviceId, token: result.device_token };
+      hide($("registerCard"));
+      enterPanel();
+      setMsg("Prehliadač je zaregistrovaný ako samostatný ovládač.");
+    } catch (e) {
+      var msg = e.message === "device_belongs_to_another_account"
+        ? "Tento identifikátor prehliadača patrí inému účtu. Skúste súkromné okno."
+        : "Registrácia zlyhala: " + e.message;
+      setMsg(msg, true);
+    } finally {
+      $("registerBtn").disabled = false;
+    }
+  });
+
+  // ---- ovládací panel ----
+  function enterPanel() {
+    show($("panel"));
+    loadDevices();
+  }
+
+  async function loadDevices() {
+    try {
+      var result = await callRemote("list_devices",
+        { role: "target", controller_device_id: controller.deviceId }, controller.token);
+      var devices = result.devices || [];
+      var sel = $("deviceSelect");
+      sel.innerHTML = '<option value="">Vyberte zariadenie</option>';
+      devices.forEach(function (d) {
+        var opt = document.createElement("option");
+        opt.value = d.device_id;
+        opt.textContent = d.name;
+        sel.appendChild(opt);
+      });
+      if (devices.length === 0) setMsg("Ovládač je registrovaný, ale účet zatiaľ nemá cieľové zariadenie.");
+      else if (devices.length === 1) { sel.value = devices[0].device_id; onTargetChange(); }
+    } catch (e) {
+      setMsg("Zoznam zariadení sa nepodarilo načítať: " + e.message, true);
+    }
+  }
+
+  $("refreshBtn").addEventListener("click", loadDevices);
+  $("deviceSelect").addEventListener("change", onTargetChange);
+
+  function onTargetChange() {
+    targetId = $("deviceSelect").value;
+    if (frameTimer) clearInterval(frameTimer);
+    if (eventTimer) clearInterval(eventTimer);
+    if (!targetId) { $("frameHint").textContent = "Najprv vyberte cieľové zariadenie."; return; }
+    $("frameHint").textContent = "Na cieľovom telefóne spustite snímanie obrazovky a potvrďte systémový súhlas.";
+    frameTimer = setInterval(pollFrame, 500);
+    eventTimer = setInterval(pollEvents, 3000);
+    pollFrame();
+    pollEvents();
+  }
+
+  // ---- živý snímok ----
+  var frameInFlight = false;
+  async function pollFrame() {
+    if (!targetId || !controller || frameInFlight) return;
+    frameInFlight = true;
+    try {
+      var result = await callRemote("get_frame",
+        { device_id: targetId, controller_device_id: controller.deviceId }, controller.token);
+      var url = result.frame_url || null;
+      var capturedAt = result.captured_at || null;
+      var live = Boolean(url && capturedAt && (Date.now() - Date.parse(capturedAt) <= 5000));
+      var badge = $("liveBadge");
+      badge.textContent = live ? "● ŽIVÝ PRENOS" : "○ ČAKÁM NA OBRAZ";
+      badge.className = "live " + (live ? "on" : "off");
+      if (url) {
+        var bust = url + (url.indexOf("?") !== -1 ? "&" : "?") + "frame=" + encodeURIComponent(capturedAt || Date.now());
+        var img = $("frameImg");
+        if (!img) {
+          img = document.createElement("img");
+          img.id = "frameImg";
+          img.alt = "Živá obrazovka cieľového zariadenia";
+          img.addEventListener("pointerdown", onPointerDown);
+          img.addEventListener("pointerup", onPointerUp);
+          img.addEventListener("pointercancel", function () { pointerStart = null; });
+          img.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+          $("frameBox").innerHTML = "";
+          $("frameBox").appendChild(img);
+        }
+        img.src = bust;
+      }
+      $("frameTime").textContent = capturedAt
+        ? "Posledný snímok: " + new Date(capturedAt).toLocaleTimeString("sk-SK")
+        : "Čaká sa na prvý snímok.";
+    } catch (e) { /* rám môže chýbať, ak cieľ nesníma */ }
+    finally { frameInFlight = false; }
+  }
+
+  // ---- gestá na snímku ----
+  function imagePoint(event) {
+    var img = $("frameImg");
+    if (!img) return null;
+    var rect = img.getBoundingClientRect();
+    if (!img.naturalWidth || !img.naturalHeight || !rect.width || !rect.height) return null;
+    return {
+      x: Math.round((event.clientX - rect.left) * img.naturalWidth / rect.width),
+      y: Math.round((event.clientY - rect.top) * img.naturalHeight / rect.height)
+    };
+  }
+
+  function onPointerDown(event) {
+    var point = imagePoint(event);
+    if (!point) return;
+    pointerStart = Object.assign({}, point, { time: Date.now() });
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch (e) {}
+  }
+
+  function onPointerUp(event) {
+    var start = pointerStart;
+    var end = imagePoint(event);
+    pointerStart = null;
+    if (!start || !end) return;
+    var img = $("frameImg");
+    if (!img || end.x < 0 || end.y < 0 || end.x >= img.naturalWidth || end.y >= img.naturalHeight) return;
+    var duration = Date.now() - start.time;
+    var distance = Math.hypot(end.x - start.x, end.y - start.y);
+    if (duration >= 550 && distance < 24) {
+      send("long_press", { x: start.x, y: start.y, duration_ms: Math.min(duration, 2000) });
+    } else if (distance > 18) {
+      send("swipe", {
+        x: start.x, y: start.y, end_x: end.x, end_y: end.y,
+        duration_ms: Math.max(100, Math.min(duration, 2000))
+      });
+    } else {
+      send("tap", { x: end.x, y: end.y });
+    }
+  }
+
+  // ---- príkazy ----
+  async function send(commandType, payload) {
+    if (!targetId || !controller) return;
+    try {
+      await callRemote("send_command", {
+        device_id: targetId,
+        controller_device_id: controller.deviceId,
+        command_type: commandType,
+        payload: payload || {}
+      }, controller.token);
+      setMsg("Príkaz „" + commandType + "“ bol odoslaný cieľovému zariadeniu.");
+    } catch (e) {
+      setMsg("Príkaz sa nepodarilo odoslať: " + e.message, true);
+    }
+  }
+
+  $("backBtn").addEventListener("click", function () { send("back"); });
+  $("homeBtn").addEventListener("click", function () { send("home"); });
+  $("stopBtn").addEventListener("click", function () { send("stop"); });
+
+  function scroll(direction) {
+    var img = $("frameImg");
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    var x = Math.round(img.naturalWidth / 2);
+    var top = Math.round(img.naturalHeight * 0.72);
+    var bottom = Math.round(img.naturalHeight * 0.28);
+    send("swipe", {
+      x: x, y: direction === "up" ? top : bottom,
+      end_x: x, end_y: direction === "up" ? bottom : top,
+      duration_ms: 420
+    });
+  }
+  $("upBtn").addEventListener("click", function () { scroll("up"); });
+  $("downBtn").addEventListener("click", function () { scroll("down"); });
+
+  $("sendTextBtn").addEventListener("click", function () {
+    var text = $("textInput").value;
+    if (!text.trim()) { setMsg("Zadaj najprv text.", true); return; }
+    send("text", { text: text }).then(function () { $("textInput").value = ""; });
+  });
+  $("textInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") $("sendTextBtn").click();
+  });
+
+  // ---- udalosti ----
+  async function pollEvents() {
+    if (!targetId || !controller) return;
+    try {
+      var result = await callRemote("list_events",
+        { device_id: targetId, controller_device_id: controller.deviceId }, controller.token);
+      var events = result.events || [];
+      var key = targetId + ":" + (events.length ? events[0].created_at + "|" + events[0].event_type + "|" + (events[0].text || "") : "empty");
+      if (key === lastEventsKey) return;
+      lastEventsKey = key;
+      var box = $("events");
+      box.innerHTML = "";
+      if (events.length === 0) {
+        box.innerHTML = "<div>Žiadne udalosti.</div>";
+      }
+      events.slice(0, 30).forEach(function (ev) {
+        var line = document.createElement("div");
+        var time = ev.created_at ? new Date(ev.created_at).toLocaleTimeString("sk-SK") : "";
+        line.innerHTML = "<b></b> <span></span><span></span>";
+        line.children[0].textContent = "[" + (ev.event_type || "?") + "] ";
+        line.children[1].textContent = (ev.package_name || "") + " ";
+        line.children[2].textContent = (ev.text || "") + (time ? " · " + time : "");
+        box.appendChild(line);
+      });
+    } catch (e) { /* zoznam udalostí nie je kritický */ }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
